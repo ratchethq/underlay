@@ -53,7 +53,7 @@ work=$(dirname "$out")/.disk-build
 rm -rf "$work"
 mkdir -p "$work"
 # ext4, as Underlay's own images are; the root partition is grown into the
-# machine's disk at boot (files/grow-root).
+# machine's disk at boot by the base image's bootc-generic-growpart.
 podman run --rm --privileged --pull=newer --platform linux/arm64 \
     --security-opt label=type:unconfined_t \
     -v "$work":/output \

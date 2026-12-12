@@ -129,8 +129,6 @@ COPY guest/underlay-agent/org.underlay.Host.conf       /usr/share/dbus-1/system.
 COPY guest/hummingbird/files/setup-desktop             /usr/libexec/underlay/setup-desktop
 COPY guest/hummingbird/files/underlay-desktop          /usr/bin/underlay-desktop
 COPY guest/hummingbird/files/session-hyprland          /usr/libexec/underlay/session-hyprland
-COPY guest/hummingbird/files/grow-root                 /usr/libexec/underlay/grow-root
-COPY guest/hummingbird/files/underlay-grow-root.service /usr/lib/systemd/system/underlay-grow-root.service
 COPY guest/hummingbird/files/10-underlay.toml          /usr/lib/bootc/kargs.d/10-underlay.toml
 COPY guest/hummingbird/files/50-underlay-dracut.conf   /usr/lib/dracut/dracut.conf.d/50-underlay.conf
 COPY guest/hummingbird/files/50-underlay-thp.conf      /usr/lib/tmpfiles.d/50-underlay-thp.conf
@@ -140,7 +138,7 @@ COPY guest/hummingbird/files/50-underlay.preset        /usr/lib/systemd/system-p
 RUN set -eu; \
     ln -s ../libexec/underlay /usr/lib/underlay; \
     chmod 755 /usr/lib/underlay/firstboot /usr/lib/underlay/mount-shares /usr/lib/underlay/setup-desktop \
-              /usr/lib/underlay/grow-root /usr/lib/underlay/session-hyprland /usr/bin/underlay-desktop; \
+              /usr/lib/underlay/session-hyprland /usr/bin/underlay-desktop; \
     ln -sf ../libexec/underlay/underlay-agent /usr/bin/mac-open; \
     # firstboot speaks of the distribution in two places. \
     sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
@@ -170,7 +168,10 @@ RUN set -eu; \
     # link made here alone does not outlive that (files/50-underlay.preset). \
     systemctl preset-all; \
     systemctl is-enabled underlay-agent.service underlay-firstboot.service underlay-shares.service \
-        underlay-grow-root.service NetworkManager.service fstrim.timer; \
+        NetworkManager.service fstrim.timer; \
+    # The root is grown into the machine's disk by the base image's own \
+    # service; without it nothing would. \
+    systemctl cat bootc-generic-growpart.service >/dev/null; test -x /usr/bin/growpart; \
     systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service; \
     systemctl mask var-lib-machines.mount; \
     # A login on the first console starts the desktop; no display manager. \

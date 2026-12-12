@@ -4,6 +4,5 @@
 enable underlay-agent.service
 enable underlay-firstboot.service
 enable underlay-shares.service
-enable underlay-grow-root.service
 enable NetworkManager.service
 enable fstrim.timer
