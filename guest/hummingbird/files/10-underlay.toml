@@ -1,0 +1,6 @@
+# Kernel arguments of an Underlay guest, which bootc adds to every
+# deployment. The serial console is a log file on the Mac. TERM=dumb is for
+# PID 1: otherwise systemd asks that console for its size and waits out the
+# answer that never comes.
+kargs = ["console=hvc0", "quiet", "TERM=dumb"]
+match-architectures = ["aarch64"]

@@ -1,0 +1,102 @@
+# Packages of the Hummingbird guest, by their Fedora names. The Containerfile
+# reads the sections: [required] and [hyprland] fail the build when one is
+# missing; [desktop] and [omarchy] are installed where the repositories
+# have them, and the rest is listed in /usr/share/underlay/missing-packages.
+
+[required]
+# The GPU: Venus is Mesa's virtio Vulkan driver, Zink puts OpenGL on it.
+mesa-vulkan-drivers
+mesa-dri-drivers
+vulkan-loader
+# What Underlay's guest files call.
+sudo
+util-linux
+e2fsprogs
+systemd-udev
+NetworkManager
+terminus-fonts-console
+glibc-langpack-en
+# Sound, through virtio-snd.
+pipewire
+pipewire-pulseaudio
+pipewire-alsa
+wireplumber
+rtkit
+
+[hyprland]
+# From the COPR the Containerfile enables.
+hyprland
+xdg-desktop-portal-hyprland
+hyprpolkitagent
+# The companions Underlay's starting configuration binds keys to.
+xdg-desktop-portal-gtk
+kitty
+fuzzel
+waybar
+mako
+grim
+slurp
+wl-clipboard
+libnotify
+
+[desktop]
+brightnessctl
+nautilus
+chromium
+xdg-user-dirs
+google-noto-sans-fonts
+google-noto-emoji-fonts
+jetbrains-mono-fonts
+polkit
+bash-completion
+less
+vulkan-tools
+mesa-demos
+
+[omarchy]
+# What the omarchy package depends on.
+quickshell
+uwsm
+gum
+jq
+git-core
+perl-interpreter
+python3
+gnome-keyring
+inotify-tools
+# From Omarchy's base list, where Fedora or the COPR has a counterpart.
+hyprland-guiutils
+hyprpicker
+hyprsunset
+hyprlock
+hypridle
+swayosd
+satty
+foot
+alacritty
+xdg-terminal-exec
+fastfetch
+btop
+fzf
+ripgrep
+fd-find
+eza
+bat
+zoxide
+tmux
+neovim
+wtype
+socat
+ImageMagick
+playerctl
+pamixer
+qt6-qtwayland
+qt6-qtsvg
+qt6-qtmultimedia
+qt6-qtimageformats
+libsecret
+gvfs-mtp
+gvfs-smb
+tldr
+unzip
+whois

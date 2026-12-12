@@ -1,0 +1,83 @@
+#!/bin/bash
+# Puts Omarchy's files into an image that is not Arch.
+#
+#   stage PKGBUILDS_DIR OUT
+#
+# Runs the package() step of Omarchy's own recipes (pkgbuild-run) into a
+# staging directory, then copies to OUT only what holds on Fedora: Omarchy's
+# commands, its shell, themes and defaults, the account skeleton, and the
+# session's environment. What configures Arch itself (pacman hooks,
+# mkinitcpio, the boot loader, PAM, sudoers, sysctl, system units) is left
+# behind and listed in OUT/usr/share/underlay/omarchy-skipped, so nothing of
+# Omarchy's is dropped without a record.
+#
+# Programs Omarchy builds itself (its splash, launcher, title bars and the
+# apps of its menu) are not built here: see docs/hummingbird.md.
+set -euo pipefail
+[[ $# == 2 ]] || { sed -n '2,15p' "$0" >&2; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd)
+recipes=$1 out=$2
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+
+# Themes' intro videos are large and only play at login; INTROS=1 adds them.
+names="omarchy omarchy-settings omarchy-themes-backgrounds"
+[[ ${OMARCHY_INTROS:-0} == 1 ]] && names="$names omarchy-themes-intros"
+for name in $names; do
+    "$here/pkgbuild-run" "$recipes" "$name" "$stage"
+done
+
+# Paths kept, relative to the root. A directory is kept whole.
+keep=(
+    usr/bin
+    usr/share/omarchy
+    usr/share/polkit-1
+    usr/share/uwsm
+    usr/share/fontconfig
+    usr/share/fonts
+    usr/share/icons
+    usr/share/pixmaps
+    usr/share/xdg-terminal-exec
+    usr/share/applications
+    usr/lib/systemd/user
+    usr/lib/environment.d
+    etc/skel
+    etc/fonts
+    etc/fastfetch
+    etc/profile.d
+    etc/xdg
+    etc/xkb
+)
+for path in "${keep[@]}"; do
+    [[ -e $stage/$path || -L $stage/$path ]] || continue
+    mkdir -p "$out/${path%/*}"
+    cp -a "$stage/$path" "$out/${path%/*}/"
+    rm -rf "${stage:?}/$path"
+done
+
+mkdir -p "$out/usr/share/underlay"
+(cd "$stage" && find . \( -type f -o -type l \) | sed 's|^\./||' | sort) > "$out/usr/share/underlay/omarchy-skipped"
+
+# What this Omarchy expects of the system, for underlay-desktop to check:
+# its own version, and the Hyprland release its plugin recipe pins.
+ver() { (cd "$recipes/$1" && bash -c 'source ./PKGBUILD >/dev/null 2>&1; echo "$pkgver"'); }
+{
+    echo "omarchy=$(ver omarchy)"
+    sed -n "s/.*'hyprland=\([0-9.]*\)'.*/hyprland=\1/p" "$recipes/omarchy-hyprland-titlebars/PKGBUILD" | head -1
+} > "$out/usr/share/underlay/omarchy.requires"
+
+# Omarchy's package commands speak pacman. Here the system is an image:
+# they say so instead of failing somewhere inside.
+for cmd in omarchy-pkg-add omarchy-pkg-drop omarchy-pkg-aur-add omarchy-update; do
+    [[ -e $out/usr/bin/$cmd ]] || continue
+    cat > "$out/usr/bin/$cmd" <<'EOF'
+#!/bin/bash
+echo "This system is an image (Fedora Hummingbird): packages are part of it." >&2
+echo "Add one to guest/hummingbird/packages and rebuild, then: sudo bootc upgrade" >&2
+exit 1
+EOF
+    chmod 755 "$out/usr/bin/$cmd"
+done
+
+echo "stage: Omarchy $(sed -n 's/^omarchy=//p' "$out/usr/share/underlay/omarchy.requires") staged;" \
+    "$(wc -l < "$out/usr/share/underlay/omarchy-skipped") Arch-only files left out"

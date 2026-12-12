@@ -1,0 +1,162 @@
+# Fedora Hummingbird as an Underlay guest, with a Hyprland desktop set up
+# the way Omarchy sets one up. A bootable container: this file is the whole
+# system, `bootc upgrade` in the guest moves to a newer build of it, and
+# the disk the Mac app boots is made from it (guest/hummingbird/build.sh).
+#
+# Built from the repository root, for arm64:
+#
+#   podman build --platform linux/arm64 -f guest/hummingbird/Containerfile \
+#       -t underlay-hummingbird .
+#
+# The kernel stays Hummingbird's own. Underlay's kernel changes come as two
+# modules built for exactly that kernel (kmod/build-kmods.sh).
+
+ARG BASE=quay.io/hummingbird-community/bootc-os:latest
+
+# ---------------------------------------------------------------- build --
+# On the image itself, so the agent links against this glibc and the
+# modules build against this kernel.
+FROM ${BASE} AS build
+
+# The package that turns on Fedora's repositories beside Hummingbird's.
+ARG FEDORA_REPOS=fedora-repos
+# 0 keeps Fedora's virtio-gpu as it is: no host-paced page flips, a cursor
+# drawn by the compositor. Then run underlayd with `--pace guest`.
+ARG KMOD_VIRTIO_GPU=1
+# Where the virtio-gpu sources come from, if not worked out from the
+# kernel's version (see kmod/build-kmods.sh).
+ARG KERNEL_SRC_URL=
+# 0 leaves Omarchy out: Hyprland with Underlay's own starting configuration.
+ARG OMARCHY=1
+# omarchy-pkgs at this commit names the Omarchy release (its recipes pin
+# omarchy itself by commit). a7235482 has Omarchy 4.6.1.
+ARG OMARCHY_PKGS_REPO=https://github.com/omacom/omarchy-pkgs
+ARG OMARCHY_PKGS_COMMIT=a72354828f1c567ef76cd37b124f3f59277912a4
+
+RUN dnf -y install ${FEDORA_REPOS} && \
+    kver=$(cd /usr/lib/modules && echo *) && \
+    dnf -y install cargo rust gcc make patch gawk sed curl tar gzip xz git-core bc \
+        elfutils-libelf-devel openssl-devel findutils diffutils ImageMagick \
+        "kernel-devel-uname-r == ${kver}"
+
+COPY Cargo.toml Cargo.lock rustfmt.toml /src/
+COPY crates /src/crates
+COPY guest /src/guest
+WORKDIR /src
+
+RUN cargo build --release --locked -p underlay-agent && \
+    install -Dm755 target/release/underlay-agent /out/usr/lib/underlay/underlay-agent
+
+RUN kver=$(cd /usr/lib/modules && echo *) && \
+    export KMOD_VIRTIO_GPU="${KMOD_VIRTIO_GPU}" KERNEL_SRC_URL="${KERNEL_SRC_URL}" && \
+    guest/hummingbird/kmod/build-kmods.sh prepare "${kver}" /work/kmod && \
+    guest/hummingbird/kmod/build-kmods.sh build "${kver}" /work/kmod /out
+
+RUN mkdir -p /out/usr/share/underlay && \
+    if [ "${OMARCHY}" = 1 ]; then \
+        git init -q /work/omarchy-pkgs && cd /work/omarchy-pkgs && \
+        git remote add origin "${OMARCHY_PKGS_REPO}" && \
+        git fetch -q --depth 1 origin "${OMARCHY_PKGS_COMMIT}" && git checkout -q FETCH_HEAD && \
+        /src/guest/hummingbird/omarchy/stage /work/omarchy-pkgs/pkgbuilds /out; \
+    fi
+
+# ---------------------------------------------------------------- image --
+FROM ${BASE}
+
+ARG FEDORA_REPOS=fedora-repos
+ARG OMARCHY=1
+# Hyprland and its companions are not in Fedora. This COPR builds them for
+# arm64 and Rawhide; empty COPR_CHROOT lets dnf pick the chroot.
+ARG HYPRLAND_COPR=nett00n/hyprland
+ARG COPR_CHROOT=
+
+RUN dnf -y install ${FEDORA_REPOS} 'dnf5-command(copr)' && \
+    dnf -y copr enable ${HYPRLAND_COPR} ${COPR_CHROOT}
+
+COPY guest/hummingbird/packages /tmp/packages
+
+# What the guest cannot do without fails the build when missing. The rest
+# is installed where the repositories have it, and what they lack is listed
+# in /usr/share/underlay/missing-packages for whoever reads the build.
+RUN sel() { sed -n "/^\[$1\]/,/^\[/p" /tmp/packages | grep -vE '^(\[|#|$)'; } && \
+    dnf -y install $(sel required) $(sel hyprland) && \
+    opt="$(sel desktop)" && if [ "${OMARCHY}" = 1 ]; then opt="$opt $(sel omarchy)"; fi && \
+    dnf -y install --skip-unavailable $opt && \
+    mkdir -p /usr/share/underlay && \
+    for p in $opt; do rpm -q --whatprovides "$p" >/dev/null 2>&1 || echo "$p"; done \
+        > /usr/share/underlay/missing-packages && \
+    echo "not in the repositories:" && cat /usr/share/underlay/missing-packages && \
+    dnf clean all && rm -rf /tmp/packages /var/cache/dnf /var/cache/libdnf5 /var/log/dnf*
+
+# The agent, the modules, and Omarchy's files where it is built in.
+COPY --from=build /out/ /
+
+# Underlay's guest settings, the same files the Arch package installs.
+COPY guest/underlay-guest/50-underlay-mesa.conf        /etc/environment.d/50-underlay-mesa.conf
+COPY guest/underlay-guest/underlay-mesa.sh             /etc/profile.d/underlay-mesa.sh
+COPY guest/underlay-guest/underlay-session.sh          /etc/profile.d/underlay-session.sh
+COPY guest/underlay-guest/underlay.modprobe.conf       /usr/lib/modprobe.d/underlay.conf
+COPY guest/underlay-guest/underlay-modules.conf        /usr/lib/modules-load.d/underlay.conf
+COPY guest/underlay-guest/50-underlay-logind.conf      /usr/lib/systemd/logind.conf.d/50-underlay.conf
+COPY guest/underlay-guest/50-underlay-sleep.conf       /usr/lib/systemd/sleep.conf.d/50-underlay.conf
+COPY guest/underlay-guest/suspend-underlay.conf        /usr/lib/systemd/system/systemd-suspend.service.d/50-underlay.conf
+COPY guest/underlay-guest/serial-getty-term.conf       /usr/lib/systemd/system/serial-getty@hvc0.service.d/50-underlay.conf
+COPY guest/underlay-guest/50-underlay.quirks           /usr/share/libinput/50-underlay.quirks
+COPY guest/underlay-guest/firstboot                    /usr/lib/underlay/firstboot
+COPY guest/underlay-guest/underlay-firstboot.service   /usr/lib/systemd/system/underlay-firstboot.service
+COPY guest/underlay-guest/mount-shares                 /usr/lib/underlay/mount-shares
+COPY guest/underlay-guest/underlay-shares.service      /usr/lib/systemd/system/underlay-shares.service
+COPY guest/underlay-guest/desktop/hyprland             /usr/share/underlay/desktop/hyprland
+COPY guest/underlay-agent/underlay-agent.service       /usr/lib/systemd/system/underlay-agent.service
+COPY guest/underlay-agent/org.underlay.Host.conf       /usr/share/dbus-1/system.d/org.underlay.Host.conf
+
+# What differs on an image-based Fedora.
+COPY guest/hummingbird/files/setup-desktop             /usr/lib/underlay/setup-desktop
+COPY guest/hummingbird/files/underlay-desktop          /usr/bin/underlay-desktop
+COPY guest/hummingbird/files/session-hyprland          /usr/lib/underlay/session-hyprland
+COPY guest/hummingbird/files/grow-root                 /usr/lib/underlay/grow-root
+COPY guest/hummingbird/files/underlay-grow-root.service /usr/lib/systemd/system/underlay-grow-root.service
+COPY guest/hummingbird/files/10-underlay.toml          /usr/lib/bootc/kargs.d/10-underlay.toml
+COPY guest/hummingbird/files/50-underlay-dracut.conf   /usr/lib/dracut/dracut.conf.d/50-underlay.conf
+COPY guest/hummingbird/files/50-underlay-thp.conf      /usr/lib/tmpfiles.d/50-underlay-thp.conf
+COPY guest/hummingbird/files/chromium-underlay.conf    /usr/share/underlay/chromium-underlay.conf
+
+RUN set -eu; \
+    chmod 755 /usr/lib/underlay/firstboot /usr/lib/underlay/mount-shares /usr/lib/underlay/setup-desktop \
+              /usr/lib/underlay/grow-root /usr/lib/underlay/session-hyprland /usr/bin/underlay-desktop; \
+    ln -sf ../lib/underlay/underlay-agent /usr/bin/mac-open; \
+    # firstboot speaks of the distribution in two places. \
+    sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
+           -e 's/log in\. Install whatever you like with pacman from there\./log in. The system is an image: `bootc upgrade` updates it./' \
+        /usr/lib/underlay/firstboot; \
+    # Hyprland's polkit agent in place of polkit-gnome, which Fedora lacks. \
+    sed -i 's|/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1|/usr/libexec/hyprpolkitagent|' \
+        /usr/share/underlay/desktop/hyprland/hyprland.lua; \
+    grep -q /usr/libexec/hyprpolkitagent /usr/share/underlay/desktop/hyprland/hyprland.lua; \
+    # Fedora names the browser chromium-browser; the configurations say chromium. \
+    if [ -e /usr/bin/chromium-browser ] && [ ! -e /usr/bin/chromium ]; then \
+        ln -s chromium-browser /usr/bin/chromium; \
+    fi; \
+    # Fedora's chromium launcher reads its flags from this file. \
+    if [ -f /etc/chromium/chromium.conf ]; then \
+        cat /usr/share/underlay/chromium-underlay.conf >> /etc/chromium/chromium.conf; \
+    fi; \
+    # The console's 8x16 font is unreadably small on a Retina panel. \
+    grep -qs '^FONT=' /etc/vconsole.conf || echo 'FONT=ter-v32n' >> /etc/vconsole.conf; \
+    [ -s /etc/locale.conf ] || echo 'LANG=en_US.UTF-8' > /etc/locale.conf; \
+    # The modules under updates/ take the kernel's own virtio-gpu's place, \
+    # and the initramfs is made again with them and the drivers below. \
+    kver=$(cd /usr/lib/modules && echo *); \
+    depmod -a "$kver"; \
+    dracut --force --no-hostonly "/usr/lib/modules/$kver/initramfs.img" "$kver"; \
+    systemctl enable underlay-agent.service underlay-firstboot.service underlay-shares.service \
+        underlay-grow-root.service NetworkManager.service fstrim.timer; \
+    systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service; \
+    systemctl mask var-lib-machines.mount; \
+    # A login on the first console starts the desktop; no display manager. \
+    systemctl set-default multi-user.target; \
+    bootc container lint
+
+LABEL containers.bootc=1 \
+      org.opencontainers.image.title="Fedora Hummingbird for Underlay" \
+      org.opencontainers.image.source="https://github.com/seg6/underlay"

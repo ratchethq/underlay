@@ -1,0 +1,72 @@
+#!/bin/bash
+# Sets a new guest's account up with its desktop, as the app's first run
+# asked:
+#
+#   setup-desktop DESKTOP USER
+#
+# On Arch this installs the desktop from the repositories. Here the system
+# is an image and the desktop is already in it, so whichever desktop the
+# app's first run names, this one is what there is: Hyprland, as Omarchy
+# sets it up where Omarchy is in the image and fits it, and otherwise with
+# Underlay's own starting configuration. `underlay-desktop` changes between
+# the two later.
+#
+# Run by firstboot on the first console; can be run again by hand, as root.
+# A file USER already has is left alone.
+set -u
+asked=${1:-}
+user=${2:-}
+share=/usr/share/underlay/desktop
+home=$(getent passwd "$user" | cut -d: -f6)
+[[ -n $home ]] || { echo "setup-desktop: no user $user" >&2; exit 2; }
+
+say() { printf '\n  \033[1m%s\033[0m\n\n' "$1"; }
+
+case $asked in
+    hyprland | omarchy | "") ;;
+    *) say "This image has Hyprland; $asked is not in it." ;;
+esac
+
+# give FILE DEST: a starting file of the user's, unless they have one.
+give() {
+    [[ -e $home/$2 ]] && return
+    install -Dm644 -o "$user" -g "$user" "$share/$1" "$home/$2"
+    # The directories install made on the way are root's.
+    local d=${2%/*}
+    while [[ $d == */* || -n $d ]]; do
+        chown "$user:$user" "$home/$d" 2>/dev/null
+        [[ $d == */* ]] || break
+        d=${d%/*}
+    done
+}
+
+# Underlay's own Hyprland configuration goes beside ~/.config/hypr, not in
+# it: with Omarchy in the image that directory is Omarchy's (from
+# /etc/skel), and the plain session reads this one (session-hyprland).
+give hyprland/hyprland.lua .config/underlay/hypr/hyprland.lua
+give hyprland/waybar.jsonc .config/waybar/config.jsonc
+give hyprland/waybar.css .config/waybar/style.css
+give hyprland/kitty.conf .config/kitty/kitty.conf
+give hyprland/fuzzel.ini .config/fuzzel/fuzzel.ini
+give hyprland/mako .config/mako/config
+
+which=hyprland
+if [[ $asked != hyprland ]] && reason=$(/usr/bin/underlay-desktop check omarchy 2>&1); then
+    which=omarchy
+    # What Omarchy's installer does for a new account that /etc/skel does
+    # not: the theme the rest of its configuration points at.
+    # shellcheck disable=SC2016
+    if ! runuser -l "$user" -c 'export OMARCHY_PATH=/usr/share/omarchy OMARCHY_THEME_HEADLESS=1; omarchy-theme-set "$(omarchy-theme-default)"' \
+        >/var/log/underlay-omarchy-setup.log 2>&1; then
+        say "Omarchy's theme could not be set (see /var/log/underlay-omarchy-setup.log); starting plain Hyprland."
+        which=hyprland
+    fi
+elif [[ $asked != hyprland && -n ${reason:-} ]]; then
+    say "Plain Hyprland for now: $reason"
+fi
+
+/usr/bin/underlay-desktop set "$which" >/dev/null
+case $which in
+    omarchy) say "Hyprland is ready, set up as Omarchy." ;;
+    *) say "Hyprland is ready." ;;
+esac

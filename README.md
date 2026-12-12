@@ -109,6 +109,7 @@ dist/dev-build.sh   # underlayd and the app
 |---|---|
 | [Architecture](docs/architecture.md) | The components, the repository layout and how each subsystem works |
 | [Building](docs/building.md) | Building the host, the guest packages, the disk image and the app bundle |
+| [Fedora Hummingbird guest](docs/hummingbird.md) | A second guest: Fedora Hummingbird with Hyprland set up as Omarchy; not yet built or booted |
 | [Design decisions](docs/design.md) | The significant technical choices and the alternatives that were considered |
 | [Security](docs/security.md) | The trust boundary between the guest and the host |
 | [Patches](docs/patches.md) | The patches carried on libkrun, virglrenderer, Mesa and the Linux kernel |

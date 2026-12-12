@@ -1,0 +1,74 @@
+#!/bin/bash
+# Runs the package() step of one of Omarchy's own PKGBUILDs outside Arch, so
+# a Fedora image gets the files Omarchy's packages install, laid out as
+# Omarchy lays them out, without a translation of the recipe to keep in step.
+#
+#   pkgbuild-run PKGBUILDS_DIR NAME DESTDIR
+#
+# PKGBUILDS_DIR is omarchy-pkgs' pkgbuilds/. Only what these recipes use of
+# makepkg is here: git sources pinned to a commit or tag, and release
+# tarballs with a sha256. There is no build() step run: this is for
+# packages of files (omarchy, omarchy-settings, the themes), not programs.
+set -euo pipefail
+[[ $# == 3 ]] || { sed -n '2,11p' "$0" >&2; exit 2; }
+recipes=$(cd "$1" && pwd) name=$2
+mkdir -p "$3"
+pkgdir=$(cd "$3" && pwd)
+startdir=$recipes/$name
+[[ -f $startdir/PKGBUILD ]] || { echo "pkgbuild-run: no $name in $recipes" >&2; exit 1; }
+srcdir=$(mktemp -d)
+trap 'rm -rf "$srcdir"' EXIT
+export CARCH=${CARCH:-aarch64}
+
+# What a recipe may call of makepkg's own.
+msg() { echo "  $*"; }
+msg2() { echo "    $*"; }
+warning() { echo "  warning: $*" >&2; }
+error() { echo "  error: $*" >&2; }
+
+cd "$startdir"
+# The recipe is Omarchy's, pinned by the caller's checkout of omarchy-pkgs.
+# makepkg stops a recipe at a failing command but lets it read variables
+# that were never set, so nounset goes off here.
+set +u
+# shellcheck disable=SC1091,SC2154
+source ./PKGBUILD
+
+i=0
+# shellcheck disable=SC2154
+for entry in "${source[@]}"; do
+    file=${entry%%::*} url=${entry#*::}
+    [[ $entry == *::* ]] || file=${entry##*/}
+    case $url in
+    git+*)
+        url=${url#git+} ref=${url#*#} url=${url%%#*}
+        [[ $entry == *::* ]] || { file=${url##*/}; file=${file%.git}; }
+        git init -q "$srcdir/$file"
+        git -C "$srcdir/$file" remote add origin "$url"
+        git -C "$srcdir/$file" fetch -q --depth 1 origin "${ref#*=}"
+        git -C "$srcdir/$file" checkout -q FETCH_HEAD
+        if [[ $ref == commit=* && $(git -C "$srcdir/$file" rev-parse HEAD) != "${ref#commit=}" ]]; then
+            echo "pkgbuild-run: $file is not at ${ref#commit=}" >&2; exit 1
+        fi
+        ;;
+    http://* | https://*)
+        curl -fsSL --retry 3 -o "$srcdir/$file" "$url"
+        want=${sha256sums[$i]:-SKIP}
+        if [[ $want != SKIP ]]; then
+            echo "$want  $srcdir/$file" | sha256sum -c --quiet
+        fi
+        case $file in *.tar.* | *.tgz) tar -xf "$srcdir/$file" -C "$srcdir" ;; esac
+        ;;
+    *)
+        cp "$startdir/$entry" "$srcdir/"
+        ;;
+    esac
+    i=$((i + 1))
+done
+
+cd "$srcdir"
+if declare -F prepare >/dev/null; then prepare; fi
+cd "$srcdir"
+package
+# shellcheck disable=SC2154
+echo "pkgbuild-run: $name $pkgver into $pkgdir"

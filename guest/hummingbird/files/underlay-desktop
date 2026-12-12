@@ -1,0 +1,63 @@
+#!/bin/bash
+# Which desktop a login on the first console starts.
+#
+#   underlay-desktop                    show the choice
+#   sudo underlay-desktop set omarchy   Hyprland as Omarchy sets it up
+#   sudo underlay-desktop set hyprland  Hyprland with Underlay's own configuration
+#   sudo underlay-desktop set console   no desktop
+#   underlay-desktop check omarchy      say whether Omarchy can run here
+#
+# The choice is one line in /etc/underlay/session, the command that
+# /etc/profile.d/underlay-session.sh runs. Log out (or reboot) to change over.
+set -u
+session=/etc/underlay/session
+requires=/usr/share/underlay/omarchy.requires
+
+# Omarchy's session, as its own wayland-sessions entry starts it.
+omarchy_cmd='uwsm start -g -1 -e -D Hyprland hyprland.desktop'
+# Plain Hyprland, reading Underlay's configuration from ~/.config/underlay.
+# One word: the profile script runs the line unquoted, expanding nothing.
+plain_cmd=/usr/lib/underlay/session-hyprland
+
+# Whether Omarchy can run: its files, the programs its session starts, and
+# the Hyprland release its configuration is written for.
+check_omarchy() {
+    [[ -d /usr/share/omarchy/shell ]] || { echo "Omarchy is not in this image (built with OMARCHY=0)."; return 1; }
+    local p
+    for p in Hyprland quickshell uwsm omarchy-launch-shell omarchy-theme-set; do
+        command -v "$p" >/dev/null || { echo "Omarchy needs $p, which this image lacks."; return 1; }
+    done
+    if [[ -r $requires ]]; then
+        local want have
+        want=$(sed -n 's/^hyprland=//p' "$requires")
+        have=$(rpm -q --qf '%{VERSION}' hyprland 2>/dev/null)
+        if [[ -n $want && -n $have && ${have%.*} != "${want%.*}" ]]; then
+            echo "Omarchy $(sed -n 's/^omarchy=//p' "$requires") is written for Hyprland $want; this image has $have."
+            return 1
+        fi
+    fi
+}
+
+case ${1:-} in
+    "")
+        if [[ ! -s $session ]]; then echo console
+        elif grep -q uwsm "$session"; then echo omarchy
+        else echo hyprland; fi ;;
+    check)
+        [[ ${2:-} == omarchy ]] || { echo "underlay-desktop: check omarchy" >&2; exit 2; }
+        check_omarchy ;;
+    set)
+        [[ $(id -u) == 0 ]] || { echo "underlay-desktop: set needs root (sudo)" >&2; exit 1; }
+        mkdir -p "${session%/*}"
+        case ${2:-} in
+            omarchy)
+                check_omarchy || exit 1
+                echo "$omarchy_cmd" > "$session" ;;
+            hyprland) echo "$plain_cmd" > "$session" ;;
+            console) : > "$session" ;;
+            *) echo "underlay-desktop: omarchy, hyprland or console" >&2; exit 2 ;;
+        esac
+        echo "${2}: starts at the next login on the first console" ;;
+    *)
+        sed -n '2,13p' "$0" >&2; exit 2 ;;
+esac

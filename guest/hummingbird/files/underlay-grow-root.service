@@ -1,0 +1,15 @@
+# Grow the root into a disk the Mac app has made larger (see
+# /usr/lib/underlay/grow-root). Nothing waits for it.
+[Unit]
+Description=Grow the root filesystem into the disk
+Documentation=https://github.com/seg6/underlay
+After=local-fs.target
+ConditionPathIsMountPoint=/sysroot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/underlay/grow-root
+PrivateMounts=yes
+
+[Install]
+WantedBy=multi-user.target

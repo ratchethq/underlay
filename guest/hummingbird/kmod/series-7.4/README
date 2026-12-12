@@ -1,0 +1,10 @@
+Underlay's virtio-gpu patches (guest/kernel/0101, 0102, 0105) as they
+apply to Linux 7.4, which a Hummingbird image's kernel tracks.
+
+0104 is not here: 7.4 carries the same change (the plane check keeps a
+rendered buffer's damage across page flips). 0105 is smaller than the
+original: 7.4 already scans out ARGB8888 on the primary plane.
+0102 is the original, unchanged.
+
+build-kmods.sh picks the series-X.Y directory with the highest version
+not above the kernel's, and guest/kernel's own patches for older kernels.

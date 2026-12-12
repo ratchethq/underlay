@@ -1,0 +1,41 @@
+#!/bin/bash
+# Grows the root partition and its filesystem into a disk the host has made
+# larger. The Mac app extends the disk file to the machine's size (128 GiB
+# unless set) before every start; the image's root is a few GiB.
+#
+# An image-based system's root filesystem is mounted at /sysroot, read-only,
+# so it is made writable for the length of this script alone: the service
+# runs in a mount namespace of its own (PrivateMounts=yes).
+set -euo pipefail
+
+part=$(findmnt -vno SOURCE /sysroot)
+[[ -b $part ]] || { echo "grow-root: /sysroot is on $part, not a partition" >&2; exit 0; }
+name=${part##*/}
+[[ -e /sys/class/block/$name/partition ]] || { echo "grow-root: $part is not a partition" >&2; exit 0; }
+num=$(</sys/class/block/"$name"/partition)
+disk=/dev/$(lsblk -ndo PKNAME "$part")
+
+# Only the last partition can grow, and only if the disk has room behind it.
+end=$(($(</sys/class/block/"$name"/start) + $(</sys/class/block/"$name"/size)))
+total=$(</sys/class/block/"${disk##*/}"/size)
+# The backup partition table takes the last 33 sectors; less than 16 MiB
+# more is not worth a write to the table.
+if ((total - end < 32768 + 33)); then
+    exit 0
+fi
+
+echo "grow-root: growing $part into $disk"
+# sfdisk moves the backup table to the disk's new end, then stretches the
+# partition over the free space.
+sfdisk --no-reread --relocate gpt-bak-std "$disk" >/dev/null
+echo ', +' | sfdisk --no-reread --no-tell-kernel -N "$num" "$disk" >/dev/null
+partx -u "$disk"
+udevadm settle || true
+
+mount -o remount,rw /sysroot
+case $(findmnt -vno FSTYPE /sysroot) in
+    ext4) resize2fs "$part" ;;
+    xfs) xfs_growfs /sysroot ;;
+    btrfs) btrfs filesystem resize max /sysroot ;;
+    *) echo "grow-root: no way to grow $(findmnt -vno FSTYPE /sysroot)" >&2 ;;
+esac

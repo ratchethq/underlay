@@ -1,0 +1,5 @@
+#!/bin/sh
+# Hyprland with Underlay's own starting configuration, kept apart from
+# ~/.config/hypr so an image that also has Omarchy's configuration there
+# (from /etc/skel) can start either. See underlay-desktop.
+exec start-hyprland -- --config "$HOME/.config/underlay/hypr/hyprland.lua"

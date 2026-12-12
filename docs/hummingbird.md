@@ -1,0 +1,272 @@
+# Fedora Hummingbird as the guest
+
+Underlay's guest is stock Arch Linux ARM. This document covers a second
+guest: Fedora Hummingbird, with a Hyprland desktop set up as Omarchy sets
+one up. The host (the app, `underlayd`, libkrun, virglrenderer,
+KosmicKrisp) is unchanged. Everything here is under `guest/hummingbird/`.
+
+**Status: written and statically checked, not yet built or booted.** The
+section [What has and has not been checked](#what-has-and-has-not-been-checked)
+says exactly which parts have run.
+
+## Contents
+
+- [What the guest gets from the Mac](#what-the-guest-gets-from-the-mac)
+- [How it differs from the Arch guest](#how-it-differs-from-the-arch-guest)
+- [Building](#building)
+- [Updating](#updating)
+- [The kernel](#the-kernel)
+- [The desktop](#the-desktop)
+- [Omarchy: what is in and what is not](#omarchy-what-is-in-and-what-is-not)
+- [Not ported](#not-ported)
+- [What has and has not been checked](#what-has-and-has-not-been-checked)
+
+## What the guest gets from the Mac
+
+The same as the Arch guest, because the devices are the same:
+
+| Mac hardware | How Linux sees it |
+|---|---|
+| GPU (Metal) | Vulkan 1.4 through Venus, run on the host by KosmicKrisp on Metal; OpenGL 4.6 through Zink |
+| Displays | virtio-gpu scanouts at native resolution, paced by the Mac's vsync |
+| Keyboard, trackpad | evdev devices; the trackpad as a multitouch touchpad |
+| Speakers, microphone | virtio-snd on Core Audio |
+| Battery, mains, lid, sleep | `underlay_power` and the agent |
+| Network | virtio-net through gvproxy |
+| Folders, clipboard, Touch ID for sudo | virtio-fs and the agent |
+
+Two things a Linux guest cannot have, on this or any hypervisor on macOS:
+
+- **Metal itself.** No Linux program can call Metal. The GPU is reached
+  through Vulkan, which KosmicKrisp translates on the host. GPU compute in
+  the guest (llama.cpp's or MLX's Vulkan backends, for instance) runs on
+  the Mac's GPU this way.
+- **The Neural Engine.** Apple exposes it only through Core ML, to macOS
+  processes. There is no device to pass through and no public interface
+  to forward. (Omarchy's `omarchy-ane` drives the Neural Engine from Linux
+  on bare-metal Apple silicon, where Linux owns the hardware; it does not
+  apply inside a VM.) What could be built is a broker: a macOS helper that
+  runs Core ML models and takes requests from the guest over vsock, the
+  channel the agent already uses. That is new host work and is not here.
+
+Also unchanged from the Arch guest: no camera, no hardware video decoding.
+
+## How it differs from the Arch guest
+
+| | Arch Linux ARM | Fedora Hummingbird |
+|---|---|---|
+| System | Packages, changed in place by pacman | One container image; `/usr` is read-only |
+| Kernel | `linux-underlay`, built from source with five patches | Hummingbird's own, with two modules built for it |
+| Boot | systemd-boot, no initramfs | The image's boot loader and initramfs (an image-based root needs one) |
+| Disk made by | A builder VM on the Mac at first run | `podman` beforehand; the app carries or is given the disk |
+| Desktop | Chosen at first run, installed from the network | In the image: Hyprland, as Omarchy or plain |
+| Updates | `pacman -Syu`; Underlay's packages from the app | `bootc upgrade`, from the registry the image is pushed to |
+| Disk encryption | From the app's settings | Not ported |
+
+Boot is slower than the Arch guest's sub-second boot: there is a boot
+loader menu timeout and an initramfs stage that the Arch guest skips.
+
+## Building
+
+On an Apple silicon Mac with podman (a rootful machine: `podman machine
+init --rootful`), or on arm64 Linux as root:
+
+```sh
+guest/hummingbird/build.sh -t ghcr.io/YOU/underlay-hummingbird:latest
+```
+
+This builds the image from `quay.io/hummingbird-community/bootc-os` and
+writes `target/hummingbird/disk.img`. Then build the host as
+[building.md](building.md) describes and either bundle the disk:
+
+```sh
+dist/bundle.sh -i target/hummingbird/disk.img   # no -p: there is no pacman repository
+```
+
+or run it from the checkout:
+
+```sh
+host/.build/release/Underlay --underlayd target/release/underlayd -- \
+    --disk target/hummingbird/disk.img --net gvproxy.sock
+```
+
+Build arguments (`build.sh ... -- --build-arg NAME=VALUE`):
+
+| Argument | Default | Effect |
+|---|---|---|
+| `BASE` | `quay.io/hummingbird-community/bootc-os:latest` | The Hummingbird image built on |
+| `OMARCHY` | `1` | `0` leaves Omarchy out: plain Hyprland only |
+| `OMARCHY_PKGS_COMMIT` | `a7235482…` (Omarchy 4.6.1) | The commit of `omarchy-pkgs` whose recipes are run |
+| `KMOD_VIRTIO_GPU` | `1` | `0` keeps Fedora's virtio-gpu; run `underlayd` with `--pace guest` |
+| `KERNEL_SRC_URL` | from the kernel's version | A tarball of the kernel's sources, for the virtio-gpu module |
+| `HYPRLAND_COPR` | `nett00n/hyprland` | The COPR Hyprland comes from |
+| `FEDORA_REPOS` | `fedora-repos` | The package that enables Fedora's repositories |
+
+The app's first-run window still offers KDE Plasma, Hyprland, GNOME and
+none. On this guest every choice but none gives the desktop in the image;
+`Brand.swift`, the icon and the first-run pages still say Arch.
+
+## Updating
+
+The guest follows the image it was built from. If `-t` named a registry
+and the image was pushed there, then in the guest:
+
+```sh
+sudo bootc upgrade && sudo reboot
+```
+
+and `sudo bootc rollback` returns to the previous image. A disk built
+from a local name (`localhost/...`) is pointed at a registry once with
+`sudo bootc switch ghcr.io/YOU/underlay-hummingbird:latest`.
+
+`.github/workflows/hummingbird.yml` rebuilds and pushes the image daily.
+It has to: Hummingbird rolls, and the image's two modules are built for
+one kernel release. An image is always consistent in itself (the modules
+are built in the same build that takes the kernel), so a guest never
+boots a kernel without its modules; it only stays on the older image
+until a build succeeds.
+
+`/etc` and `/var` (with `/home`) are the machine's own and survive
+upgrades. Packages are added by editing `guest/hummingbird/packages` and
+rebuilding, not in the running system.
+
+## The kernel
+
+Hummingbird's kernel is kept as it is. Underlay's five kernel patches
+become two out-of-tree modules, built in the image build against the
+image's own `kernel-devel` (`kmod/build-kmods.sh`):
+
+| Module | From | Installed |
+|---|---|---|
+| `underlay_power.ko` | `guest/kernel/0103` | `updates/`, loaded by `modules-load.d` |
+| `virtio-gpu.ko` | The kernel's own `drivers/gpu/drm/virtio` at the kernel's version, with 0101, 0102, 0104 and 0105 | `updates/`, which `depmod` prefers to the kernel's copy |
+
+The patches in `guest/kernel` are written for Linux 7.3. Hummingbird's
+kernel follows mainline, which is at 7.4, so `kmod/series-7.4/` holds
+their rebase:
+
+- 0101 (host-paced page flips): rebased, context only
+- 0102 (cursor plane): unchanged
+- 0104 (damage across page flips): dropped, 7.4 has the same change
+- 0105 (scanout formats): rebased and smaller, 7.4 already scans out
+  ARGB8888 on the primary plane
+
+`build-kmods.sh` picks the newest `series-X.Y` not above the kernel's
+version and applies it with no fuzz. When mainline moves under a patch,
+the image build stops with the patch's name rather than building a
+driver that only nearly fits; the fix is a new `series-X.Y` directory.
+`KMOD_VIRTIO_GPU=0` is the way out in the meantime.
+
+What the stock kernel's configuration is assumed to have, all true of
+Fedora's arm64 kernels: `VIRTIO_MMIO`, `VIRTIO_BLK`, `DRM_VIRTIO_GPU`,
+`SND_VIRTIO`, `VIRTIO_FS`, `VIRTIO_VSOCKETS`, `UDMABUF`, and
+`VIRTIO_GPU_F_BLOB_ALIGNMENT` support (Linux 7.2). Transparent huge
+pages are set to `always` at boot, since that is not Fedora's default.
+
+## The desktop
+
+A login on the first console starts the desktop, as on the Arch guest
+(`/etc/profile.d/underlay-session.sh` runs the line in
+`/etc/underlay/session`). `underlay-desktop` chooses the line:
+
+```sh
+underlay-desktop                    # omarchy, hyprland or console
+sudo underlay-desktop set omarchy   # Hyprland as Omarchy sets it up
+sudo underlay-desktop set hyprland  # Hyprland with Underlay's starting configuration
+underlay-desktop check omarchy      # says why Omarchy cannot run, if it cannot
+```
+
+At first boot `setup-desktop` chooses Omarchy if the check passes, and
+plain Hyprland otherwise, saying why. The check is: Omarchy's files are
+in the image, the programs its session starts exist, and the image's
+Hyprland is the release Omarchy's recipes pin (0.57 for Omarchy 4.6.1,
+which is what the COPR has today).
+
+The plain configuration lives in `~/.config/underlay/hypr/`, so it and
+Omarchy's `~/.config/hypr/` never overwrite each other.
+
+## Omarchy: what is in and what is not
+
+Omarchy is not ported by hand. The image build runs the `package()` step
+of Omarchy's own recipes (`omarchy`, `omarchy-settings`,
+`omarchy-themes-backgrounds`) at a pinned commit and keeps what holds on
+Fedora (`omarchy/stage`).
+
+In the image:
+
+- Omarchy's commands (`/usr/bin/omarchy-*`), its Quickshell shell,
+  themes, backgrounds, Hyprland configuration and defaults, under
+  `/usr/share/omarchy`
+- The account skeleton (`/etc/skel`), so a new account starts with
+  Omarchy's configuration
+- The uwsm session environment and user units
+- Hyprland 0.57, Quickshell, uwsm, hyprlock, hypridle, hyprpicker,
+  hyprsunset, SwayOSD and the portal, from the COPR
+- From Fedora: the terminal, tools and fonts in the `[omarchy]` section
+  of `guest/hummingbird/packages`
+
+Left out, and listed in the image at `/usr/share/underlay/omarchy-skipped`:
+
+- Everything of Omarchy's that configures Arch: pacman hooks, mkinitcpio,
+  Limine, snapper, PAM, sudoers, sysctl, system units, plymouth, greetd
+- `omarchy-pkg-*` and `omarchy-update` are replaced by a message: the
+  system is an image
+
+Not built, so the parts of Omarchy that call them do not work:
+
+- Omarchy's own programs: `omarchy-splashd`, `omarchy-tiny-launcher`,
+  `-status` and `-background`, `omarchy-hyprland-titlebars`,
+  `omarchy-screensaver`, and the apps of its menu (`omacalc`, `omawrite`,
+  `omaview`, `omacut`, `omasnap`, `aether`, `folio`, `plain`, `signed` and
+  others). Each has a recipe in `omarchy-pkgs` with a `build()` step; an
+  RPM or a build stage per program is the remaining work.
+- Omarchy's patched Quickshell (0.3.2 plus seven commits); the COPR's is
+  plain 0.3.2
+- Proprietary or Arch-only software in its base list: Google Chrome
+  (Chromium is installed), Obsidian, LibreOffice Fresh, Docker (podman is
+  Hummingbird's), `yay`, the AUR
+- JetBrainsMono Nerd Font: Fedora ships JetBrains Mono without the icon
+  glyphs, so icons in the shell show as boxes until the font is added
+- Packages the repositories lacked at build time:
+  `/usr/share/underlay/missing-packages`
+
+## Not ported
+
+- **Disk encryption.** The agent's `unlock` writes a mkinitcpio drop-in
+  and a systemd-boot entry. The app's setting fails with its own error
+  message and changes nothing.
+- **Touch ID for sudo.** Needs a line in Fedora's PAM stack
+  (`pam_exec` calling `underlay-agent touch`); not added.
+- **The app's package repository.** There is no pacman. The agent comes
+  with the image.
+- **The sub-second boot.** See above.
+- **SELinux policy.** The agent runs as an unconfined service. Nothing
+  has been checked under enforcing mode.
+
+## What has and has not been checked
+
+Checked, by running it:
+
+- `build-kmods.sh prepare` against Linux 7.3.8 and mainline 7.4-rc6:
+  sources laid out, every patch applied with no fuzz, `underlay_power.c`
+  extracted whole (249 lines, the patch's own count)
+- The series selection, the kernel-version-to-source mapping, and the
+  text substitutions the Containerfile makes
+- Shell syntax and shellcheck for every script; the workflow as YAML
+
+Not checked, because it needs an arm64 machine, the Hummingbird image or
+the Mac:
+
+- The image build as a whole: that the base image has `dnf`, accepts
+  `fedora-repos` and the COPR, and has a `kernel-devel` for its kernel
+- That the two modules compile and load
+- That `pkgbuild-run` and `stage` complete on Omarchy's recipes
+- The disk build, the boot under `underlayd`, `grow-root`, first boot
+- That Hyprland and Omarchy's shell start, and how much of Omarchy works
+  without the programs listed above
+- That `start-hyprland` passes `--config` through to Hyprland, which the
+  plain session relies on (`files/session-hyprland`)
+- That the kernel source tarball is served for an abbreviated commit, the
+  form an ARK snapshot's version carries
+- The package names in `guest/hummingbird/packages` against the
+  repositories

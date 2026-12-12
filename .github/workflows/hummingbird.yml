@@ -1,0 +1,52 @@
+# Builds the Hummingbird guest image and pushes it to this repository's
+# registry, so a guest's `bootc upgrade` has something to follow. Daily,
+# because Hummingbird rolls and the image's modules are built for one
+# kernel: a new kernel upstream means a new build here.
+name: hummingbird
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "guest/hummingbird/**"
+      - "guest/underlay-guest/**"
+      - "guest/underlay-agent/**"
+      - "guest/kernel/01*.patch"
+      - "crates/underlay-agent/**"
+      - "crates/underlay-proto/**"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/underlay-hummingbird
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patches still apply to the kernel the base has
+        run: |
+          set -euo pipefail
+          sudo podman pull quay.io/hummingbird-community/bootc-os:latest
+          kver=$(sudo podman run --rm quay.io/hummingbird-community/bootc-os:latest sh -c 'cd /usr/lib/modules && echo *')
+          echo "kernel: $kver"
+          guest/hummingbird/kmod/build-kmods.sh prepare "$kver" "$RUNNER_TEMP/kmod"
+
+      - name: Build
+        run: |
+          sudo podman build --platform linux/arm64 \
+            -f guest/hummingbird/Containerfile \
+            -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman push "$IMAGE:latest"
+          sudo podman push "$IMAGE:${{ github.sha }}"
