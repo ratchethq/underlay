@@ -48,7 +48,9 @@ case ${1:-} in
         check_omarchy ;;
     set)
         [[ $(id -u) == 0 ]] || { echo "underlay-desktop: set needs root (sudo)" >&2; exit 1; }
-        mkdir -p "${session%/*}"
+        # Every account reads the file at login, and Hummingbird's profile
+        # gives root's shell a umask of 027: say the modes.
+        install -d -m 755 "${session%/*}"
         case ${2:-} in
             omarchy)
                 check_omarchy || exit 1
@@ -57,6 +59,7 @@ case ${1:-} in
             console) : > "$session" ;;
             *) echo "underlay-desktop: omarchy, hyprland or console" >&2; exit 2 ;;
         esac
+        chmod 644 "$session"
         echo "${2}: starts at the next login on the first console" ;;
     *)
         sed -n '2,13p' "$0" >&2; exit 2 ;;
