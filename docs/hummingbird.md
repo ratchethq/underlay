@@ -203,7 +203,10 @@ underlay-desktop check omarchy      # says why Omarchy cannot run, if it cannot
 ```
 
 At first boot `setup-desktop` chooses Omarchy if the check passes, and
-plain Hyprland otherwise, saying why. The check is: Omarchy's files are
+plain Hyprland otherwise, saying why. That is for an account the app
+hands over. An account made at the prompt on the first console gets no
+desktop, as on the Arch guest, and logs in to a shell; run
+`sudo /usr/lib/underlay/setup-desktop omarchy NAME` and log in again. The check is: Omarchy's files are
 in the image, the programs its session starts exist, and the image's
 Hyprland is the release Omarchy's recipes pin (0.57 for Omarchy 4.6.1;
 the image has 0.57.2 from the COPR).
@@ -314,7 +317,16 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 - `hvc0` is the system console, and the login prompt is in its log
 - `vulkaninfo --summary` without the app: `Virtio-GPU Venus (Apple M4)`,
   driver `venus`, Mesa 26.2.8, Vulkan 1.4
-- `underlay-desktop check omarchy` passes
+- `underlay-desktop check omarchy` passes. It does not show that the
+  session starts: it passed while `uwsm` could not run for want of a
+  Python module
+- In the app, windowed: the account made at the prompt on the first
+  console, the login, and after `setup-desktop omarchy` a login that
+  starts Hyprland through `uwsm` with Omarchy's Quickshell shell, drawn
+  in the Mac's window; Hyprland renders with `Virtio-GPU Venus`, and no
+  unit of the account's fails
+- `underlay-desktop set` from a root login shell (umask 027) leaves a
+  session file an ordinary account reads
 - An account made with `useradd` gets a home labelled
   `user_home_dir_t`, and the boot leaves no SELinux denial in the audit
   log
@@ -326,10 +338,20 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 
 Not checked:
 
-- First boot in the app: making the account on the first console
-- Frames on the Mac's display, which want the app
-- That Hyprland and Omarchy's shell start, and how much of Omarchy works
-  without the programs listed above
+- First boot with an account from the app's first run, which is the
+  path that sets the desktop up by itself
+- How much of Omarchy works without the programs listed above, and
+  the keyboard and pointer in Hyprland
+- Full screen, which wants the Accessibility permission for the system
+  shortcuts
+- Why the account prompt of one first boot ended with an interrupt
+  signal, leaving a login prompt and no account
+  (`systemctl start underlay-firstboot` brings it back)
+- Two SELinux denials a login leaves in the audit log, neither stopping
+  anything seen: `login` searching a `policy_src_t` directory, and
+  systemd writing to a pipe of a command the agent ran
+- Omarchy's helpers that call `sudo` without a terminal are refused; it
+  expects its passwordless rules, which are not set up
 - That `start-hyprland` passes `--config` through to Hyprland, which the
   plain session relies on (`files/session-hyprland`)
 - That the kernel source tarball is served for an abbreviated commit, the
