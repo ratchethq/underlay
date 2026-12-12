@@ -333,6 +333,10 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   Hyprland through `uwsm` with Omarchy's Quickshell shell, drawn in the
   Mac's window; Hyprland renders with `Virtio-GPU Venus`, and no unit of
   the account's fails
+- Omarchy starts applications: its launch commands go through
+  `uwsm-app`, which the image supplies, and a terminal and Chromium
+  open as units of the session and draw correctly. Its sleep monitor
+  stays up, with `dbus-monitor` from `dbus-tools`
 - Omarchy's three sudoers rules, as an account in `wheel` with no
   terminal: the two theme helpers and `timedatectl set-timezone` run
   without a password, and sudo still asks for one for anything else
@@ -351,8 +355,11 @@ Not checked:
 
 - First boot with an account from the app's first run, which is the
   path that sets the desktop up by itself
-- How much of Omarchy works without the programs listed above, and
-  the keyboard and pointer in Hyprland
+- The rest of Omarchy in use: its menus and panels, and what the
+  programs listed above leave not working
+- Omarchy's flags for Chromium (`~/.config/chromium-flags.conf`: its
+  extensions, no first-run page) are not applied; Arch's Chromium reads
+  that file and Fedora's does not
 - Full screen, which wants the Accessibility permission for the system
   shortcuts
 - Why the account prompt of one first boot ended with an interrupt
