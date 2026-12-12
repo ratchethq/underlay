@@ -45,7 +45,7 @@ COPY guest /src/guest
 WORKDIR /src
 
 RUN cargo build --release --locked -p underlay-agent && \
-    install -Dm755 target/release/underlay-agent /out/usr/lib/underlay/underlay-agent
+    install -Dm755 target/release/underlay-agent /out/usr/libexec/underlay/underlay-agent
 
 RUN kver=$(cd /usr/lib/modules && echo *) && \
     export KMOD_VIRTIO_GPU="${KMOD_VIRTIO_GPU}" KERNEL_SRC_URL="${KERNEL_SRC_URL}" && \
@@ -97,6 +97,13 @@ RUN sel() { sed -n "/^\[$1\]/,/^\[/p" /tmp/packages | grep -vE '^(\[|#|$)'; } &&
     dnf clean all && rm -rf /tmp/packages /var/cache/dnf /var/cache/libdnf5 /var/log/dnf*
 
 # The agent, the modules, and Omarchy's files where it is built in.
+#
+# Underlay's programs are in /usr/libexec/underlay, which SELinux's policy
+# labels bin_t: started from there a service leaves init's domain for an
+# unconfined one. In /usr/lib/underlay, where the units expect them, they
+# are lib_t and would run as init itself, which may not listen on a vsock
+# socket, as the agent does for the Mac's commands. /usr/lib/underlay is a
+# link to the directory.
 COPY --from=build /out/ /
 
 # Underlay's guest settings, the same files the Arch package installs.
@@ -110,19 +117,19 @@ COPY guest/underlay-guest/50-underlay-sleep.conf       /usr/lib/systemd/sleep.co
 COPY guest/underlay-guest/suspend-underlay.conf        /usr/lib/systemd/system/systemd-suspend.service.d/50-underlay.conf
 COPY guest/underlay-guest/serial-getty-term.conf       /usr/lib/systemd/system/serial-getty@hvc0.service.d/50-underlay.conf
 COPY guest/underlay-guest/50-underlay.quirks           /usr/share/libinput/50-underlay.quirks
-COPY guest/underlay-guest/firstboot                    /usr/lib/underlay/firstboot
+COPY guest/underlay-guest/firstboot                    /usr/libexec/underlay/firstboot
 COPY guest/underlay-guest/underlay-firstboot.service   /usr/lib/systemd/system/underlay-firstboot.service
-COPY guest/underlay-guest/mount-shares                 /usr/lib/underlay/mount-shares
+COPY guest/underlay-guest/mount-shares                 /usr/libexec/underlay/mount-shares
 COPY guest/underlay-guest/underlay-shares.service      /usr/lib/systemd/system/underlay-shares.service
 COPY guest/underlay-guest/desktop/hyprland             /usr/share/underlay/desktop/hyprland
 COPY guest/underlay-agent/underlay-agent.service       /usr/lib/systemd/system/underlay-agent.service
 COPY guest/underlay-agent/org.underlay.Host.conf       /usr/share/dbus-1/system.d/org.underlay.Host.conf
 
 # What differs on an image-based Fedora.
-COPY guest/hummingbird/files/setup-desktop             /usr/lib/underlay/setup-desktop
+COPY guest/hummingbird/files/setup-desktop             /usr/libexec/underlay/setup-desktop
 COPY guest/hummingbird/files/underlay-desktop          /usr/bin/underlay-desktop
-COPY guest/hummingbird/files/session-hyprland          /usr/lib/underlay/session-hyprland
-COPY guest/hummingbird/files/grow-root                 /usr/lib/underlay/grow-root
+COPY guest/hummingbird/files/session-hyprland          /usr/libexec/underlay/session-hyprland
+COPY guest/hummingbird/files/grow-root                 /usr/libexec/underlay/grow-root
 COPY guest/hummingbird/files/underlay-grow-root.service /usr/lib/systemd/system/underlay-grow-root.service
 COPY guest/hummingbird/files/10-underlay.toml          /usr/lib/bootc/kargs.d/10-underlay.toml
 COPY guest/hummingbird/files/50-underlay-dracut.conf   /usr/lib/dracut/dracut.conf.d/50-underlay.conf
@@ -131,9 +138,10 @@ COPY guest/hummingbird/files/chromium-underlay.conf    /usr/share/underlay/chrom
 COPY guest/hummingbird/files/50-underlay.preset        /usr/lib/systemd/system-preset/50-underlay.preset
 
 RUN set -eu; \
+    ln -s ../libexec/underlay /usr/lib/underlay; \
     chmod 755 /usr/lib/underlay/firstboot /usr/lib/underlay/mount-shares /usr/lib/underlay/setup-desktop \
               /usr/lib/underlay/grow-root /usr/lib/underlay/session-hyprland /usr/bin/underlay-desktop; \
-    ln -sf ../lib/underlay/underlay-agent /usr/bin/mac-open; \
+    ln -sf ../libexec/underlay/underlay-agent /usr/bin/mac-open; \
     # firstboot speaks of the distribution in two places. \
     sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
            -e 's/log in\. Install whatever you like with pacman from there\./log in. The system is an image: `bootc upgrade` updates it./' \
