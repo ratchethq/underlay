@@ -142,8 +142,17 @@ RUN set -eu; \
               /usr/lib/underlay/session-hyprland /usr/bin/underlay-desktop; \
     ln -sf ../libexec/underlay/underlay-agent /usr/bin/mac-open; \
     # What the agent needs of SELinux beyond the policy (files/underlay.cil). \
+    # semodule writes the rules that label home directories again, for the \
+    # place useradd names. Here that is /var/home, which the policy already \
+    # reads as /home, and rules written for /var/home then match nothing: \
+    # an account's home would be default_t. So it is /home while it runs. \
+    grep -qx 'HOME=/var/home' /etc/default/useradd; \
+    sed -i 's|^HOME=/var/home$|HOME=/home|' /etc/default/useradd; \
     semodule -n -i /usr/share/underlay/underlay.cil; \
+    sed -i 's|^HOME=/home$|HOME=/var/home|' /etc/default/useradd; \
     semodule -l | grep -qx underlay; \
+    matchpathcon -n /var/home /var/home/someone | tr '\n' ' ' | \
+        grep -q 'home_root_t.*user_home_dir_t'; \
     # firstboot speaks of the distribution in two places. \
     sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
            -e 's/log in\. Install whatever you like with pacman from there\./log in. The system is an image: `bootc upgrade` updates it./' \
