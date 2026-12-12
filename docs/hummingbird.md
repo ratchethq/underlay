@@ -203,10 +203,10 @@ underlay-desktop check omarchy      # says why Omarchy cannot run, if it cannot
 ```
 
 At first boot `setup-desktop` chooses Omarchy if the check passes, and
-plain Hyprland otherwise, saying why. That is for an account the app
-hands over. An account made at the prompt on the first console gets no
-desktop, as on the Arch guest, and logs in to a shell; run
-`sudo /usr/lib/underlay/setup-desktop omarchy NAME` and log in again. The check is: Omarchy's files are
+plain Hyprland otherwise, saying why. It does so for an account made at
+the prompt on the first console too, which the Arch guest leaves with a
+shell: the Containerfile adds the call to the image's copy of
+`firstboot`. The check is: Omarchy's files are
 in the image, the programs its session starts exist, and the image's
 Hyprland is the release Omarchy's recipes pin (0.57 for Omarchy 4.6.1;
 the image has 0.57.2 from the COPR).
@@ -321,10 +321,10 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   session starts: it passed while `uwsm` could not run for want of a
   Python module
 - In the app, windowed: the account made at the prompt on the first
-  console, the login, and after `setup-desktop omarchy` a login that
-  starts Hyprland through `uwsm` with Omarchy's Quickshell shell, drawn
-  in the Mac's window; Hyprland renders with `Virtio-GPU Venus`, and no
-  unit of the account's fails
+  console is set up with Omarchy there, and its first login starts
+  Hyprland through `uwsm` with Omarchy's Quickshell shell, drawn in the
+  Mac's window; Hyprland renders with `Virtio-GPU Venus`, and no unit of
+  the account's fails
 - `underlay-desktop set` from a root login shell (umask 027) leaves a
   session file an ordinary account reads
 - An account made with `useradd` gets a home labelled

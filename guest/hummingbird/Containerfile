@@ -157,6 +157,14 @@ RUN set -eu; \
     sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
            -e 's/log in\. Install whatever you like with pacman from there\./log in. The system is an image: `bootc upgrade` updates it./' \
         /usr/lib/underlay/firstboot; \
+    # An account made at the console's prompt gets the desktop too. On Arch \
+    # firstboot sets one up only for the app's account, which names it; \
+    # here the desktop is in the image, and without this the login is a shell. \
+    sed -i 's|^make_account "\$name" "\$pw" 0$|& \&\& /usr/lib/underlay/setup-desktop "" "$name"|' \
+        /usr/lib/underlay/firstboot; \
+    grep -qx 'make_account "$name" "$pw" 0 && /usr/lib/underlay/setup-desktop "" "$name"' \
+        /usr/lib/underlay/firstboot; \
+    bash -n /usr/lib/underlay/firstboot; \
     # Hyprland's polkit agent in place of polkit-gnome, which Fedora lacks. \
     sed -i 's|/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1|/usr/libexec/hyprpolkitagent|' \
         /usr/share/underlay/desktop/hyprland/hyprland.lua; \
