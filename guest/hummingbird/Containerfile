@@ -81,10 +81,15 @@ COPY guest/hummingbird/packages /tmp/packages
 # What the guest cannot do without fails the build when missing. The rest
 # is installed where the repositories have it, and what they lack is listed
 # in /usr/share/underlay/missing-packages for whoever reads the build.
+#
+# Qt comes from Fedora alone. Hummingbird carries two of its modules
+# (qtbase, qtsvg) at a newer release than Fedora's; the rest exist only in
+# Fedora, and Qt's modules have to be of one release.
 RUN sel() { sed -n "/^\[$1\]/,/^\[/p" /tmp/packages | grep -vE '^(\[|#|$)'; } && \
-    dnf -y install $(sel required) $(sel hyprland) && \
+    qt="--setopt=public-hummingbird-aarch64-rpms.excludepkgs=qt6-*" && \
+    dnf -y install "$qt" $(sel required) $(sel hyprland) && \
     opt="$(sel desktop)" && if [ "${OMARCHY}" = 1 ]; then opt="$opt $(sel omarchy)"; fi && \
-    dnf -y install --skip-unavailable $opt && \
+    dnf -y install "$qt" --skip-unavailable $opt && \
     mkdir -p /usr/share/underlay && \
     for p in $opt; do rpm -q --whatprovides "$p" >/dev/null 2>&1 || echo "$p"; done \
         > /usr/share/underlay/missing-packages && \
