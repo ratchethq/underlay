@@ -88,7 +88,8 @@ neovim
 wtype
 socat
 ImageMagick
-playerctl
+# playerctl comes with waybar as the COPR's 5mdt-playerctl, which conflicts
+# with Fedora's package of that name.
 pamixer
 qt6-qtwayland
 qt6-qtsvg
