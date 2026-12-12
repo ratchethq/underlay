@@ -153,6 +153,12 @@ RUN set -eu; \
     semodule -l | grep -qx underlay; \
     matchpathcon -n /var/home /var/home/someone | tr '\n' ' ' | \
         grep -q 'home_root_t.*user_home_dir_t'; \
+    # Omarchy's sudoers rules, where it is built in: sudo reads none of the \
+    # directory if one file is wrong or not root's. \
+    chown -R root:root /etc/sudoers.d; chmod 750 /etc/sudoers.d; \
+    find /etc/sudoers.d -type f -exec chmod 440 {} +; \
+    visudo -c; \
+    if [ "${OMARCHY}" = 1 ]; then test -e /etc/sudoers.d/omarchy-theme-splash; fi; \
     # firstboot speaks of the distribution in two places. \
     sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
            -e 's/log in\. Install whatever you like with pacman from there\./log in. The system is an image: `bootc upgrade` updates it./' \

@@ -237,7 +237,15 @@ In the image:
 Left out, and listed in the image at `/usr/share/underlay/omarchy-skipped`:
 
 - Everything of Omarchy's that configures Arch: pacman hooks, mkinitcpio,
-  Limine, snapper, PAM, sudoers, sysctl, system units, plymouth, greetd
+  Limine, snapper, PAM, sysctl, system units, plymouth, greetd
+- Six of Omarchy's nine sudoers files. Kept are the three whose helpers
+  work here and which its shell runs with no terminal to ask a password
+  on: the theme's colours for the login screen and for the browser, and
+  `timedatectl set-timezone`. Left out: `omarchy-dns` (it wants
+  systemd-resolved, which the image lacks), the locale and browser
+  extension helpers (they write under `/usr`), and its sudo defaults.
+  Temporary passwordless sudo (`omarchy-sudo-passwordless`) wants a
+  pacman hook and does not work
 - `omarchy-pkg-*` and `omarchy-update` are replaced by a message: the
   system is an image
 
@@ -325,6 +333,9 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   Hyprland through `uwsm` with Omarchy's Quickshell shell, drawn in the
   Mac's window; Hyprland renders with `Virtio-GPU Venus`, and no unit of
   the account's fails
+- Omarchy's three sudoers rules, as an account in `wheel` with no
+  terminal: the two theme helpers and `timedatectl set-timezone` run
+  without a password, and sudo still asks for one for anything else
 - `underlay-desktop set` from a root login shell (umask 027) leaves a
   session file an ordinary account reads
 - An account made with `useradd` gets a home labelled
@@ -350,8 +361,6 @@ Not checked:
 - Two SELinux denials a login leaves in the audit log, neither stopping
   anything seen: `login` searching a `policy_src_t` directory, and
   systemd writing to a pipe of a command the agent ran
-- Omarchy's helpers that call `sudo` without a terminal are refused; it
-  expects its passwordless rules, which are not set up
 - That `start-hyprland` passes `--config` through to Hyprland, which the
   plain session relies on (`files/session-hyprland`)
 - That the kernel source tarball is served for an abbreviated commit, the

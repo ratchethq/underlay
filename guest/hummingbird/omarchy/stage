@@ -7,7 +7,7 @@
 # staging directory, then copies to OUT only what holds on Fedora: Omarchy's
 # commands, its shell, themes and defaults, the account skeleton, and the
 # session's environment. What configures Arch itself (pacman hooks,
-# mkinitcpio, the boot loader, PAM, sudoers, sysctl, system units) is left
+# mkinitcpio, the boot loader, PAM, most of sudoers, sysctl, system units) is left
 # behind and listed in OUT/usr/share/underlay/omarchy-skipped, so nothing of
 # Omarchy's is dropped without a record.
 #
@@ -47,6 +47,14 @@ keep=(
     etc/profile.d
     etc/xdg
     etc/xkb
+    # Of Omarchy's sudoers rules, the three whose helpers work here. Its
+    # shell runs them with no terminal to ask for a password on, and without
+    # the rule a theme change asks through polkit instead, at every login.
+    # Left out: omarchy-dns (wants systemd-resolved), the locale and browser
+    # extension helpers (they write under /usr), and its sudo defaults.
+    etc/sudoers.d/omarchy-theme-splash
+    etc/sudoers.d/omarchy-theme-browser
+    etc/sudoers.d/omarchy-tzupdate
 )
 for path in "${keep[@]}"; do
     [[ -e $stage/$path || -L $stage/$path ]] || continue
