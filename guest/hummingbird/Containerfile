@@ -134,12 +134,16 @@ COPY guest/hummingbird/files/50-underlay-dracut.conf   /usr/lib/dracut/dracut.co
 COPY guest/hummingbird/files/50-underlay-thp.conf      /usr/lib/tmpfiles.d/50-underlay-thp.conf
 COPY guest/hummingbird/files/chromium-underlay.conf    /usr/share/underlay/chromium-underlay.conf
 COPY guest/hummingbird/files/50-underlay.preset        /usr/lib/systemd/system-preset/50-underlay.preset
+COPY guest/hummingbird/files/underlay.cil              /usr/share/underlay/underlay.cil
 
 RUN set -eu; \
     ln -s ../libexec/underlay /usr/lib/underlay; \
     chmod 755 /usr/lib/underlay/firstboot /usr/lib/underlay/mount-shares /usr/lib/underlay/setup-desktop \
               /usr/lib/underlay/session-hyprland /usr/bin/underlay-desktop; \
     ln -sf ../libexec/underlay/underlay-agent /usr/bin/mac-open; \
+    # What the agent needs of SELinux beyond the policy (files/underlay.cil). \
+    semodule -n -i /usr/share/underlay/underlay.cil; \
+    semodule -l | grep -qx underlay; \
     # firstboot speaks of the distribution in two places. \
     sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
            -e 's/log in\. Install whatever you like with pacman from there\./log in. The system is an image: `bootc upgrade` updates it./' \

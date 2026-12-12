@@ -1,0 +1,11 @@
+; SELinux policy for the Underlay guest, added to the image's (semodule -i).
+;
+; The agent runs the Mac's commands with systemd-run, handing systemd the
+; pipes the command's input and output go through. They travel by the
+; system bus. The agent is an unconfined service, and the policy lets
+; neither the bus pass such a service's pipes on nor init read from them,
+; so every `underlay` command ended in "Connection reset by peer". The
+; policy does not log these denials (dontaudit); they were found with
+; `semodule -DB` in a test image.
+(allow system_dbusd_t unconfined_service_t (fifo_file (read write)))
+(allow init_t unconfined_service_t (fifo_file (read)))
