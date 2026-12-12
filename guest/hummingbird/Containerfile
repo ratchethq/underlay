@@ -128,6 +128,7 @@ COPY guest/hummingbird/files/10-underlay.toml          /usr/lib/bootc/kargs.d/10
 COPY guest/hummingbird/files/50-underlay-dracut.conf   /usr/lib/dracut/dracut.conf.d/50-underlay.conf
 COPY guest/hummingbird/files/50-underlay-thp.conf      /usr/lib/tmpfiles.d/50-underlay-thp.conf
 COPY guest/hummingbird/files/chromium-underlay.conf    /usr/share/underlay/chromium-underlay.conf
+COPY guest/hummingbird/files/50-underlay.preset        /usr/lib/systemd/system-preset/50-underlay.preset
 
 RUN set -eu; \
     chmod 755 /usr/lib/underlay/firstboot /usr/lib/underlay/mount-shares /usr/lib/underlay/setup-desktop \
@@ -157,12 +158,16 @@ RUN set -eu; \
     kver=$(cd /usr/lib/modules && echo *); \
     depmod -a "$kver"; \
     dracut --force --no-hostonly "/usr/lib/modules/$kver/initramfs.img" "$kver"; \
-    systemctl enable underlay-agent.service underlay-firstboot.service underlay-shares.service \
+    # Enabled through the preset file, as the first boot will apply it: a \
+    # link made here alone does not outlive that (files/50-underlay.preset). \
+    systemctl preset-all; \
+    systemctl is-enabled underlay-agent.service underlay-firstboot.service underlay-shares.service \
         underlay-grow-root.service NetworkManager.service fstrim.timer; \
     systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service; \
     systemctl mask var-lib-machines.mount; \
     # A login on the first console starts the desktop; no display manager. \
-    systemctl set-default multi-user.target; \
+    # In /usr, since the first boot's presets take a link in /etc away. \
+    ln -sf multi-user.target /usr/lib/systemd/system/default.target; \
     bootc container lint
 
 LABEL containers.bootc=1 \

@@ -1,0 +1,9 @@
+# Underlay's units. systemd applies the presets in full on a machine's first
+# boot, and Fedora's end with "disable *": a unit enabled only by a link in
+# the image's /etc is switched off again before it has run once.
+enable underlay-agent.service
+enable underlay-firstboot.service
+enable underlay-shares.service
+enable underlay-grow-root.service
+enable NetworkManager.service
+enable fstrim.timer
