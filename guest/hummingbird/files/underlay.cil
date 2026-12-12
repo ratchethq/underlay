@@ -9,3 +9,11 @@
 ; `semodule -DB` in a test image.
 (allow system_dbusd_t unconfined_service_t (fifo_file (read write)))
 (allow init_t unconfined_service_t (fifo_file (read)))
+
+; For a command with a terminal the agent has systemd-run open the
+; pseudo-terminal, which gets the generic label devpts_t since an
+; unconfined service has no terminal type of its own. systemd gives the
+; terminal to the account the command runs as, and the policy does not
+; let init change a generic terminal's owner: root's shell started (it
+; owns the terminal already), any other account's ended with status 208.
+(allow init_t devpts_t (chr_file (setattr)))
