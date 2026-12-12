@@ -308,6 +308,13 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   console for an account
 - The network: an address from gvproxy, and HTTPS out
 - Transparent huge pages are `always`
+- `hvc0` is the system console, and the login prompt is in its log
+- `vulkaninfo --summary` without the app: `Virtio-GPU Venus (Apple M4)`,
+  driver `venus`, Mesa 26.2.8, Vulkan 1.4
+- `underlay-desktop check omarchy` passes
+- An account made with `useradd` gets a home labelled
+  `user_home_dir_t`, and the boot leaves no SELinux denial in the audit
+  log
 - `build-kmods.sh prepare` against mainline 7.4-rc6: sources laid out,
   every patch of `series-7.4` applied with no fuzz
 - The series selection, the kernel-version-to-source mapping, and the
@@ -319,13 +326,7 @@ Not checked:
 - First boot in the app: making the account on the first console
 - `underlay` with a terminal (an interactive shell), which takes a
   pseudo-terminal through systemd where the checked form takes pipes
-- Vulkan through Venus (`vulkaninfo`), which wants the app's display
-- An SELinux denial seen at boot: `systemd-homed` may not read `/home`,
-  which is labelled `default_t`. Whether it matters to an account's
-  home directory is not known
-- The system console is `tty1`, not `hvc0`: the disk builder ends the
-  command line with `console=tty0 console=ttyS0`, after the image's
-  `console=hvc0`
+- Frames on the Mac's display, which want the app
 - That Hyprland and Omarchy's shell start, and how much of Omarchy works
   without the programs listed above
 - That `start-hyprland` passes `--config` through to Hyprland, which the
