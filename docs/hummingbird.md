@@ -5,7 +5,9 @@ guest: Fedora Hummingbird, with a Hyprland desktop set up as Omarchy sets
 one up. The host (the app, `underlayd`, libkrun, virglrenderer,
 KosmicKrisp) is unchanged. Everything here is under `guest/hummingbird/`.
 
-**Status: the image builds; the disk has not been built or booted.** The
+**Status: the image and the disk build, and the disk boots under
+`underlayd` to a login prompt with the agent answering the Mac. The
+desktop has not been started.** The
 section [What has and has not been checked](#what-has-and-has-not-been-checked)
 says exactly which parts have run.
 
@@ -127,6 +129,13 @@ one kernel release. An image is always consistent in itself (the modules
 are built in the same build that takes the kernel), so a guest never
 boots a kernel without its modules; it only stays on the older image
 until a build succeeds.
+
+Units are enabled through `files/50-underlay.preset`, not by links in
+`/etc`: systemd applies the presets in full on a machine's first boot,
+and Fedora's end with `disable *`.
+
+The root filesystem is grown into the machine's disk at each boot by the
+base image's own `bootc-generic-growpart.service`.
 
 `/etc` and `/var` (with `/home`) are the machine's own and survive
 upgrades. Packages are added by editing `guest/hummingbird/packages` and
@@ -258,8 +267,13 @@ Not built, so the parts of Omarchy that call them do not work:
 - **The app's package repository.** There is no pacman. The agent comes
   with the image.
 - **The sub-second boot.** See above.
-- **SELinux policy.** The agent runs as an unconfined service. Nothing
-  has been checked under enforcing mode.
+- **An SELinux domain for the agent.** SELinux is enforcing. The agent
+  runs as an unconfined service (`unconfined_service_t`), which it is
+  because its programs are in `/usr/libexec/underlay` (`bin_t`);
+  `/usr/lib/underlay` is a link to that directory. `files/underlay.cil`
+  adds the three permissions the policy lacks for the agent to hand a
+  command's pipes to systemd. They are given to every unconfined
+  service, not to the agent alone.
 
 ## What has and has not been checked
 
@@ -281,6 +295,19 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 - The kernel's configuration: `VIRTIO_BLK` and `EXT4_FS` built in,
   `VIRTIO_MMIO`, `DRM_VIRTIO_GPU`, `SND_VIRTIO` and `VIRTIO_FS` as
   modules, `UDMABUF` built in
+- The disk build, `guest/hummingbird/build.sh`: a 10 GiB raw image
+- The boot under `underlayd` without the app, on a disk made 24 GB:
+  the firmware starts the disk, a login prompt on `hvc0` in about 8
+  seconds, SELinux enforcing, no failed unit
+- Both modules load: `virtio_gpu` from `updates/` with `host_vblank=Y`,
+  `underlay_power` giving `AC` and `BAT0`; `virtio_snd` loads too
+- The root grows into the disk (23 GB of 24)
+- The agent connects to the host (protocol 9) and `underlay -u root`
+  runs commands, input and output through pipes
+- `underlay-shares` runs; `underlay-firstboot` waits on the first
+  console for an account
+- The network: an address from gvproxy, and HTTPS out
+- Transparent huge pages are `always`
 - `build-kmods.sh prepare` against mainline 7.4-rc6: sources laid out,
   every patch of `series-7.4` applied with no fuzz
 - The series selection, the kernel-version-to-source mapping, and the
@@ -289,8 +316,16 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 
 Not checked:
 
-- That the two modules load
-- The disk build, the boot under `underlayd`, `grow-root`, first boot
+- First boot in the app: making the account on the first console
+- `underlay` with a terminal (an interactive shell), which takes a
+  pseudo-terminal through systemd where the checked form takes pipes
+- Vulkan through Venus (`vulkaninfo`), which wants the app's display
+- An SELinux denial seen at boot: `systemd-homed` may not read `/home`,
+  which is labelled `default_t`. Whether it matters to an account's
+  home directory is not known
+- The system console is `tty1`, not `hvc0`: the disk builder ends the
+  command line with `console=tty0 console=ttyS0`, after the image's
+  `console=hvc0`
 - That Hyprland and Omarchy's shell start, and how much of Omarchy works
   without the programs listed above
 - That `start-hyprland` passes `--config` through to Hyprland, which the
