@@ -271,9 +271,11 @@ Not built, so the parts of Omarchy that call them do not work:
   runs as an unconfined service (`unconfined_service_t`), which it is
   because its programs are in `/usr/libexec/underlay` (`bin_t`);
   `/usr/lib/underlay` is a link to that directory. `files/underlay.cil`
-  adds the three permissions the policy lacks for the agent to hand a
-  command's pipes to systemd. They are given to every unconfined
-  service, not to the agent alone.
+  adds the permissions the policy lacks: three for the agent to hand a
+  command's pipes to systemd, and one for systemd to give a command's
+  terminal to the account it runs as. The first three are given to
+  every unconfined service, not to the agent alone, and the fourth
+  covers every terminal with the generic label.
 
 ## What has and has not been checked
 
@@ -302,8 +304,9 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 - Both modules load: `virtio_gpu` from `updates/` with `host_vblank=Y`,
   `underlay_power` giving `AC` and `BAT0`; `virtio_snd` loads too
 - The root grows into the disk (23 GB of 24)
-- The agent connects to the host (protocol 9) and `underlay -u root`
-  runs commands, input and output through pipes
+- The agent connects to the host (protocol 9) and `underlay` runs
+  commands as root and as an ordinary account, through pipes and with
+  a terminal (an interactive login shell, its exit status passed back)
 - `underlay-shares` runs; `underlay-firstboot` waits on the first
   console for an account
 - The network: an address from gvproxy, and HTTPS out
@@ -324,8 +327,6 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 Not checked:
 
 - First boot in the app: making the account on the first console
-- `underlay` with a terminal (an interactive shell), which takes a
-  pseudo-terminal through systemd where the checked form takes pipes
 - Frames on the Mac's display, which want the app
 - That Hyprland and Omarchy's shell start, and how much of Omarchy works
   without the programs listed above
