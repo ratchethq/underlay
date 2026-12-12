@@ -1,0 +1,11 @@
+# For the disk builder (build.sh).
+#
+# The last console on the kernel's command line is the system's:
+# /dev/console, where PID 1 and the journal write. Underlay's is hvc0, the
+# log file on the Mac. The builder ends the command line with
+# console=tty0 console=ttyS0 of its own, after the image's arguments
+# (kargs.d), and only what is appended here comes after those. It also
+# drops an argument that is already there, which is why console=hvc0 is
+# here alone and not in 10-underlay.toml as well.
+[customizations.kernel]
+append = "console=hvc0"

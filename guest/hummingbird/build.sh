@@ -57,6 +57,7 @@ mkdir -p "$work"
 podman run --rm --privileged --pull=newer --platform linux/arm64 \
     --security-opt label=type:unconfined_t \
     -v "$work":/output \
+    -v "$root/guest/hummingbird/files/disk.toml":/config.toml:ro \
     -v /var/lib/containers/storage:/var/lib/containers/storage \
     "$builder" --type raw --rootfs ext4 "$image"
 
