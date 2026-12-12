@@ -59,6 +59,8 @@ quickshell
 uwsm
 # uwsm imports xdg; the COPR's package does not ask for it.
 python3-pyxdg
+# dbus-monitor, which omarchy-system-sleep-monitor watches logind with.
+dbus-tools
 gum
 jq
 git-core
