@@ -57,6 +57,8 @@ mesa-demos
 # What the omarchy package depends on.
 quickshell
 uwsm
+# uwsm imports xdg; the COPR's package does not ask for it.
+python3-pyxdg
 gum
 jq
 git-core
