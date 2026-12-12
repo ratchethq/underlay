@@ -37,7 +37,7 @@ RUN dnf -y install ${FEDORA_REPOS} && \
     kver=$(cd /usr/lib/modules && echo *) && \
     dnf -y install cargo rust gcc make patch gawk sed curl tar gzip xz git-core bc \
         elfutils-libelf-devel openssl-devel findutils diffutils ImageMagick \
-        "kernel-devel-uname-r == ${kver}"
+        "kernel-devel-${kver}"
 
 COPY Cargo.toml Cargo.lock rustfmt.toml /src/
 COPY crates /src/crates
