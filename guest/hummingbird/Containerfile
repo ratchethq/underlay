@@ -65,13 +65,16 @@ FROM ${BASE}
 
 ARG FEDORA_REPOS=fedora-repos
 ARG OMARCHY=1
-# Hyprland and its companions are not in Fedora. This COPR builds them for
-# arm64 and Rawhide; empty COPR_CHROOT lets dnf pick the chroot.
+# Hyprland and its companions are not in Fedora; this COPR builds them for
+# arm64. dnf would look for a chroot named after the image's os-release
+# (hummingbird-DATE-aarch64), which no COPR has, so an empty COPR_CHROOT
+# means the Fedora release that fedora-repos points at.
 ARG HYPRLAND_COPR=nett00n/hyprland
 ARG COPR_CHROOT=
 
 RUN dnf -y install ${FEDORA_REPOS} 'dnf5-command(copr)' && \
-    dnf -y copr enable ${HYPRLAND_COPR} ${COPR_CHROOT}
+    chroot=${COPR_CHROOT:-fedora-$(rpm -q --qf '%{VERSION}' fedora-repos)-$(uname -m)} && \
+    dnf -y copr enable ${HYPRLAND_COPR} "$chroot"
 
 COPY guest/hummingbird/packages /tmp/packages
 
