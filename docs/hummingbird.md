@@ -5,7 +5,7 @@ guest: Fedora Hummingbird, with a Hyprland desktop set up as Omarchy sets
 one up. The host (the app, `underlayd`, libkrun, virglrenderer,
 KosmicKrisp) is unchanged. Everything here is under `guest/hummingbird/`.
 
-**Status: written and statically checked, not yet built or booted.** The
+**Status: the image builds; the disk has not been built or booted.** The
 section [What has and has not been checked](#what-has-and-has-not-been-checked)
 says exactly which parts have run.
 
@@ -16,6 +16,7 @@ says exactly which parts have run.
 - [Building](#building)
 - [Updating](#updating)
 - [The kernel](#the-kernel)
+- [Packages from two distributions](#packages-from-two-distributions)
 - [The desktop](#the-desktop)
 - [Omarchy: what is in and what is not](#omarchy-what-is-in-and-what-is-not)
 - [Not ported](#not-ported)
@@ -100,6 +101,7 @@ Build arguments (`build.sh ... -- --build-arg NAME=VALUE`):
 | `KMOD_VIRTIO_GPU` | `1` | `0` keeps Fedora's virtio-gpu; run `underlayd` with `--pace guest` |
 | `KERNEL_SRC_URL` | from the kernel's version | A tarball of the kernel's sources, for the virtio-gpu module |
 | `HYPRLAND_COPR` | `nett00n/hyprland` | The COPR Hyprland comes from |
+| `COPR_CHROOT` | `fedora-N-aarch64`, N from `fedora-repos` | The COPR's chroot. dnf's own choice is named after Hummingbird, which no COPR builds for |
 | `FEDORA_REPOS` | `fedora-repos` | The package that enables Fedora's repositories |
 
 The app's first-run window still offers KDE Plasma, Hyprland, GNOME and
@@ -142,8 +144,9 @@ image's own `kernel-devel` (`kmod/build-kmods.sh`):
 | `virtio-gpu.ko` | The kernel's own `drivers/gpu/drm/virtio` at the kernel's version, with 0101, 0102, 0104 and 0105 | `updates/`, which `depmod` prefers to the kernel's copy |
 
 The patches in `guest/kernel` are written for Linux 7.3. Hummingbird's
-kernel follows mainline, which is at 7.4, so `kmod/series-7.4/` holds
-their rebase:
+kernel is the Fedora release's own (7.3.8-200.fc44 on 2026-12-12), so
+they apply as they are. `kmod/series-7.4/` holds their rebase for when
+the kernel moves to 7.4:
 
 - 0101 (host-paced page flips): rebased, context only
 - 0102 (cursor plane): unchanged
@@ -163,6 +166,20 @@ Fedora's arm64 kernels: `VIRTIO_MMIO`, `VIRTIO_BLK`, `DRM_VIRTIO_GPU`,
 `VIRTIO_GPU_F_BLOB_ALIGNMENT` support (Linux 7.2). Transparent huge
 pages are set to `always` at boot, since that is not Fedora's default.
 
+## Packages from two distributions
+
+The image's packages come from Hummingbird's repository, Fedora's (the
+release `fedora-repos` names, 44 today) and the COPR, which builds for
+that Fedora release. Hummingbird is ahead of Fedora in places, and two
+things follow:
+
+- Qt is taken from Fedora alone. Hummingbird has `qtbase` and `qtsvg` at
+  6.12 and no other Qt module; Fedora's are 6.11, and Qt's modules have
+  to be of one release.
+- Installing Fedora's packages moves some of Hummingbird's libraries
+  back to the release Fedora's were built against: `fmt` (and `dnf5`
+  with it), `libicu`, `libtiff`, `nettle`, `gpgme`, `re2`.
+
 ## The desktop
 
 A login on the first console starts the desktop, as on the Arch guest
@@ -179,8 +196,8 @@ underlay-desktop check omarchy      # says why Omarchy cannot run, if it cannot
 At first boot `setup-desktop` chooses Omarchy if the check passes, and
 plain Hyprland otherwise, saying why. The check is: Omarchy's files are
 in the image, the programs its session starts exist, and the image's
-Hyprland is the release Omarchy's recipes pin (0.57 for Omarchy 4.6.1,
-which is what the COPR has today).
+Hyprland is the release Omarchy's recipes pin (0.57 for Omarchy 4.6.1;
+the image has 0.57.2 from the COPR).
 
 The plain configuration lives in `~/.config/underlay/hypr/`, so it and
 Omarchy's `~/.config/hypr/` never overwrite each other.
@@ -228,7 +245,8 @@ Not built, so the parts of Omarchy that call them do not work:
 - JetBrainsMono Nerd Font: Fedora ships JetBrains Mono without the icon
   glyphs, so icons in the shell show as boxes until the font is added
 - Packages the repositories lacked at build time:
-  `/usr/share/underlay/missing-packages`
+  `/usr/share/underlay/missing-packages` (empty in the build of
+  2026-12-12)
 
 ## Not ported
 
@@ -245,22 +263,33 @@ Not built, so the parts of Omarchy that call them do not work:
 
 ## What has and has not been checked
 
-Checked, by running it:
+Checked, by running it (on an Apple silicon Mac, podman 6.2, against the
+base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 
-- `build-kmods.sh prepare` against Linux 7.3.8 and mainline 7.4-rc6:
-  sources laid out, every patch applied with no fuzz, `underlay_power.c`
-  extracted whole (249 lines, the patch's own count)
+- The image build as a whole, `guest/hummingbird/build.sh -n`: the base
+  image has `dnf` and takes `fedora-repos` and the COPR, and Fedora's
+  updates repository has the `kernel-devel` for its kernel
+- `underlay-agent` builds on the image
+- Both modules compile against that kernel, every patch in
+  `guest/kernel` applying with no fuzz; `depmod` resolves `virtio-gpu`
+  and `underlay_power` to `updates/`, and both are in the initramfs
+- `pkgbuild-run` and `stage` complete on Omarchy's recipes: Omarchy
+  4.6.1 staged, 149 Arch-only files left out
+- Every name in `guest/hummingbird/packages` resolves
+- `bootc container lint` passes, with two warnings: content left in
+  `/run` and `/tmp`, and content in `/var` without tmpfiles.d entries
+- The kernel's configuration: `VIRTIO_BLK` and `EXT4_FS` built in,
+  `VIRTIO_MMIO`, `DRM_VIRTIO_GPU`, `SND_VIRTIO` and `VIRTIO_FS` as
+  modules, `UDMABUF` built in
+- `build-kmods.sh prepare` against mainline 7.4-rc6: sources laid out,
+  every patch of `series-7.4` applied with no fuzz
 - The series selection, the kernel-version-to-source mapping, and the
   text substitutions the Containerfile makes
 - Shell syntax and shellcheck for every script; the workflow as YAML
 
-Not checked, because it needs an arm64 machine, the Hummingbird image or
-the Mac:
+Not checked:
 
-- The image build as a whole: that the base image has `dnf`, accepts
-  `fedora-repos` and the COPR, and has a `kernel-devel` for its kernel
-- That the two modules compile and load
-- That `pkgbuild-run` and `stage` complete on Omarchy's recipes
+- That the two modules load
 - The disk build, the boot under `underlayd`, `grow-root`, first boot
 - That Hyprland and Omarchy's shell start, and how much of Omarchy works
   without the programs listed above
@@ -268,5 +297,4 @@ the Mac:
   plain session relies on (`files/session-hyprland`)
 - That the kernel source tarball is served for an abbreviated commit, the
   form an ARK snapshot's version carries
-- The package names in `guest/hummingbird/packages` against the
-  repositories
+- The workflow, on GitHub's runners
