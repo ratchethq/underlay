@@ -135,6 +135,7 @@ COPY guest/hummingbird/files/50-underlay-thp.conf      /usr/lib/tmpfiles.d/50-un
 COPY guest/hummingbird/files/chromium-underlay.conf    /usr/share/underlay/chromium-underlay.conf
 COPY guest/hummingbird/files/50-underlay.preset        /usr/lib/systemd/system-preset/50-underlay.preset
 COPY guest/hummingbird/files/underlay.cil              /usr/share/underlay/underlay.cil
+COPY guest/hummingbird/files/uwsm-app                  /usr/share/underlay/uwsm-app
 
 RUN set -eu; \
     ln -s ../libexec/underlay /usr/lib/underlay; \
@@ -153,6 +154,9 @@ RUN set -eu; \
     semodule -l | grep -qx underlay; \
     matchpathcon -n /var/home /var/home/someone | tr '\n' ' ' | \
         grep -q 'home_root_t.*user_home_dir_t'; \
+    # uwsm-app, unless the uwsm package has come to carry its own. \
+    [ -e /usr/bin/uwsm-app ] || install -m 755 /usr/share/underlay/uwsm-app /usr/bin/uwsm-app; \
+    rm /usr/share/underlay/uwsm-app; \
     # Omarchy's sudoers rules, where it is built in: sudo reads none of the \
     # directory if one file is wrong or not root's. \
     chown -R root:root /etc/sudoers.d; chmod 750 /etc/sudoers.d; \

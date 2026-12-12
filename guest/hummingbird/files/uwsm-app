@@ -1,0 +1,6 @@
+#!/bin/sh
+# uwsm-app, which the COPR's uwsm package leaves out. Upstream it is a
+# faster client for the same thing as `uwsm app`: start a program as a
+# unit of the session. Omarchy starts every application through it, so
+# without it no key binding or menu entry opens anything.
+exec uwsm app "$@"
