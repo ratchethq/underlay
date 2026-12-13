@@ -214,6 +214,7 @@ enum Bundled {
                     "--cpus", String(cpus), "--memory", String(memoryMiB)]
         if Config.reclaimMemory { args.append("--reclaim-memory") }
         if nested { args.append("--nested") }
+        if let bridge = Machines.current.bridge { args += ["--bridge", bridge] }
         if FileManager.default.fileExists(atPath: repo.appendingPathComponent("underlay.db").path) {
             args += ["--share-ro", "underlay-repo=\(repo.path)"]
         }

@@ -27,6 +27,9 @@ struct Machine: Codable, Equatable, Identifiable {
     /// Whether Linux may run virtual machines of its own. Absent from a
     /// machine made before there was the choice: no.
     var nested: Bool?
+    /// The Mac's network interface (en0) that the machine has a second
+    /// network card on. Absent: none.
+    var bridge: String?
     var shares: [SharedFolder] = []
     var created = Date()
 

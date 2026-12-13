@@ -1164,6 +1164,7 @@ name = "underlayd"
 version = "0.1.6"
 dependencies = [
  "anyhow",
+ "cc",
  "clap",
  "env_logger",
  "libc",
