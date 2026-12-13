@@ -21,7 +21,9 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 # Themes' intro videos are large and only play at login; INTROS=1 adds them.
-names="omarchy omarchy-settings omarchy-themes-backgrounds"
+# ttf-jetbrains-mono-nerd-basic is the font Omarchy's shell draws its icons
+# with. Fedora has JetBrains Mono without them, and no Nerd Font at all.
+names="omarchy omarchy-settings omarchy-themes-backgrounds ttf-jetbrains-mono-nerd-basic"
 [[ ${OMARCHY_INTROS:-0} == 1 ]] && names="$names omarchy-themes-intros"
 for name in $names; do
     "$here/pkgbuild-run" "$recipes" "$name" "$stage"
@@ -35,6 +37,7 @@ keep=(
     usr/share/uwsm
     usr/share/fontconfig
     usr/share/fonts
+    usr/share/licenses/ttf-jetbrains-mono-nerd-basic
     usr/share/icons
     usr/share/pixmaps
     usr/share/xdg-terminal-exec

@@ -7,7 +7,7 @@
 #
 # PKGBUILDS_DIR is omarchy-pkgs' pkgbuilds/. Only what these recipes use of
 # makepkg is here: git sources pinned to a commit or tag, and release
-# tarballs with a sha256. There is no build() step run: this is for
+# tarballs and zips with a sha256. There is no build() step run: this is for
 # packages of files (omarchy, omarchy-settings, the themes), not programs.
 set -euo pipefail
 [[ $# == 3 ]] || { sed -n '2,11p' "$0" >&2; exit 2; }
@@ -57,7 +57,10 @@ for entry in "${source[@]}"; do
         if [[ $want != SKIP ]]; then
             echo "$want  $srcdir/$file" | sha256sum -c --quiet
         fi
-        case $file in *.tar.* | *.tgz) tar -xf "$srcdir/$file" -C "$srcdir" ;; esac
+        case $file in
+        *.tar.* | *.tgz) tar -xf "$srcdir/$file" -C "$srcdir" ;;
+        *.zip) unzip -q "$srcdir/$file" -d "$srcdir" ;;
+        esac
         ;;
     *)
         cp "$startdir/$entry" "$srcdir/"

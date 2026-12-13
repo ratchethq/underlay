@@ -35,7 +35,7 @@ ARG OMARCHY_PKGS_COMMIT=a72354828f1c567ef76cd37b124f3f59277912a4
 
 RUN dnf -y install ${FEDORA_REPOS} && \
     kver=$(cd /usr/lib/modules && echo *) && \
-    dnf -y install cargo rust gcc make patch gawk sed curl tar gzip xz git-core bc \
+    dnf -y install cargo rust gcc make patch gawk sed curl tar gzip xz unzip git-core bc \
         elfutils-libelf-devel openssl-devel findutils diffutils ImageMagick \
         "kernel-devel-${kver}"
 
@@ -157,6 +157,8 @@ RUN set -eu; \
     # uwsm-app, unless the uwsm package has come to carry its own. \
     [ -e /usr/bin/uwsm-app ] || install -m 755 /usr/share/underlay/uwsm-app /usr/bin/uwsm-app; \
     rm /usr/share/underlay/uwsm-app; \
+    # The font Omarchy's shell takes its icons from. \
+    if [ "${OMARCHY}" = 1 ]; then fc-cache -f && fc-list | grep -q 'JetBrainsMono Nerd Font'; fi; \
     # Omarchy's sudoers rules, where it is built in: sudo reads none of the \
     # directory if one file is wrong or not root's. \
     chown -R root:root /etc/sudoers.d; chmod 750 /etc/sudoers.d; \

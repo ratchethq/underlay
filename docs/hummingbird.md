@@ -231,6 +231,10 @@ In the image:
 - The uwsm session environment and user units
 - Hyprland 0.57, Quickshell, uwsm, hyprlock, hypridle, hyprpicker,
   hyprsunset, SwayOSD and the portal, from the COPR
+- JetBrainsMono Nerd Font, which the shell takes its icons from and
+  Fedora does not package: staged from the recipe in `omarchy-pkgs`
+  (`ttf-jetbrains-mono-nerd-basic`), which takes the Nerd Fonts release
+  by its checksum
 - From Fedora: the terminal, tools and fonts in the `[omarchy]` section
   of `guest/hummingbird/packages`
 
@@ -262,8 +266,6 @@ Not built, so the parts of Omarchy that call them do not work:
 - Proprietary or Arch-only software in its base list: Google Chrome
   (Chromium is installed), Obsidian, LibreOffice Fresh, Docker (podman is
   Hummingbird's), `yay`, the AUR
-- JetBrainsMono Nerd Font: Fedora ships JetBrains Mono without the icon
-  glyphs, so icons in the shell show as boxes until the font is added
 - Packages the repositories lacked at build time:
   `/usr/share/underlay/missing-packages` (empty in the build of
   2026-12-12)
@@ -301,7 +303,7 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   `guest/kernel` applying with no fuzz; `depmod` resolves `virtio-gpu`
   and `underlay_power` to `updates/`, and both are in the initramfs
 - `pkgbuild-run` and `stage` complete on Omarchy's recipes: Omarchy
-  4.6.1 staged, 149 Arch-only files left out
+  4.6.1 staged, 146 Arch-only files left out
 - Every name in `guest/hummingbird/packages` resolves
 - `bootc container lint` passes, with two warnings: content left in
   `/run` and `/tmp`, and content in `/var` without tmpfiles.d entries
@@ -337,6 +339,8 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   `uwsm-app`, which the image supplies, and a terminal and Chromium
   open as units of the session and draw correctly. Its sleep monitor
   stays up, with `dbus-monitor` from `dbus-tools`
+- The bar's icons are drawn, in JetBrainsMono Nerd Font, which
+  fontconfig lists as built
 - Omarchy's three sudoers rules, as an account in `wheel` with no
   terminal: the two theme helpers and `timedatectl set-timezone` run
   without a password, and sudo still asks for one for anything else
