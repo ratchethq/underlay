@@ -47,7 +47,7 @@ There are no releases of this fork yet. It is built from source.
 
 | Area | This fork |
 |---|---|
-| Guest | Fedora Hummingbird as a bootc image (`guest/hummingbird/`), beside the Arch guest, which still builds |
+| Guest | Fedora Hummingbird as a bootc image (`guest/hummingbird/`), beside upstream's Arch guest. Either can be built, and both can run on one Mac ([Building](#building)) |
 | Kernel | Hummingbird's own, with two modules built for it from upstream's patches, instead of a kernel built from source |
 | Desktop | In the image: Hyprland as Omarchy, or plain Hyprland. `underlay-desktop` switches between them |
 | Updates | `sudo bootc upgrade && sudo reboot`, from the registry the image is pushed to |
@@ -88,9 +88,19 @@ under `/mnt/mac`, one clipboard, and Touch ID for `sudo`.
 
 ## Building
 
+Both guests use the same app. The host is built once:
+
 ```sh
 vendor/build.sh                 # libkrun, virglrenderer and KosmicKrisp with the project's patches
 dist/dev-build.sh               # underlayd and the app
+```
+
+What the bundle carries decides which guest a new machine gets: a
+finished Hummingbird disk, or the builder that installs Arch Linux ARM.
+
+### Fedora Hummingbird
+
+```sh
 guest/hummingbird/build.sh -t ghcr.io/YOU/underlay-hummingbird:latest
                                 # the image, and target/hummingbird/disk.img
 dist/bundle.sh -i target/hummingbird/disk.img
@@ -98,9 +108,65 @@ dist/bundle.sh -i target/hummingbird/disk.img
 ```
 
 Copy `target/Underlay.app` to `/Applications` and open it. The first run
-asks for a Linux account, unpacks the disk and boots it. To run from the
-checkout instead, in a window, see
+asks for a Linux account, unpacks the disk and boots it into Omarchy. To
+run from the checkout instead, in a window, see
 [docs/hummingbird.md](docs/hummingbird.md#building).
+
+### Arch Linux ARM
+
+This is upstream's guest, unchanged. Its kernel, the two Underlay
+packages and the image builder are built in an Arch Linux ARM
+container on arm64 Linux, with `docker`:
+
+```sh
+guest/build.sh container        # the container image "alarm"
+docker run --rm -v "$PWD":/src:ro -v "$PWD/target/guest":/out alarm /src/guest/build.sh kernel
+docker run --rm -v "$PWD":/src:ro -v "$PWD/target/guest":/out alarm /src/guest/build.sh packages
+                                # target/guest/Image, builder.img and pkgs/
+```
+
+Without an arm64 Linux machine, the `build` workflow does the same on
+GitHub's runners. Run it by hand and take its `guest` artifact:
+
+```sh
+gh workflow run build.yml -R ratchethq/underlay
+gh run download RUN_ID -R ratchethq/underlay -n guest -D target/guest
+```
+
+That run also leaves a finished `Underlay.dmg`, with the Arch builder
+inside, as its `Underlay` artifact. To bundle it yourself instead:
+
+```sh
+dist/bundle.sh -k target/guest/Image -b target/guest/builder.img -p target/guest/pkgs \
+    -o target/Underlay-Arch.app # about 160 MB
+```
+
+The first run asks for a Linux account and a desktop (KDE Plasma,
+Hyprland, GNOME or a console). It then downloads Arch Linux ARM from its
+mirrors (1 to 3 GB, depending on the desktop), builds the disk and boots
+it. [docs/building.md](docs/building.md) has the details, and how to
+build an Arch disk on the Mac to run from the checkout.
+
+### Both on one Mac
+
+Every build of the app keeps its machines in the same place,
+`~/Library/Application Support/Underlay/machines`, and every disk boots
+the same way, through the VM's EFI firmware and the disk's own boot
+loader. So one Mac can have Hummingbird and Arch machines side by side:
+
+1. Build both bundles, for example `Underlay.app` (Hummingbird) and
+   `Underlay-Arch.app` (Arch).
+2. To make a machine, open the app with the guest you want, then go to
+   Settings (⌃⌥⌘,), choose **Machines** and click **New Machine…**. The
+   machine's first start makes its disk from what that app carries.
+3. Once a machine has a disk, either app opens it: go to **Machines**
+   and choose **Open**.
+
+One bundle cannot carry both guests yet. Given `-i` and `-k`/`-b`
+together, the app always unpacks the disk and never uses the builder. An
+Arch machine opened from the Hummingbird app gets no updates to
+Underlay's own packages, because only the Arch bundle has the repository
+they come from.
 
 ## Usage
 
@@ -128,12 +194,16 @@ underlay make -j8         # run one command; the exit status is the command's
 tar c . | underlay tar x  # pipes work in both directions
 ```
 
-The system is an image, so it is not changed package by package. It is
+Hummingbird is an image, so it is not changed package by package. It is
 updated as a whole:
 
 ```sh
 sudo bootc upgrade && sudo reboot
 ```
+
+Arch is an ordinary Arch Linux installation, updated with
+`sudo pacman -Syu`, kernel included. Underlay's own packages come from
+the app.
 
 ## Working on this fork
 
