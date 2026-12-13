@@ -24,6 +24,9 @@ struct Machine: Codable, Equatable, Identifiable {
     var cpus = 0
     var memoryMiB = 0
     var diskGiB = 0
+    /// The Mac's network interface (en0) that the machine has a second
+    /// network card on. Absent: none.
+    var bridge: String?
     var shares: [SharedFolder] = []
     var created = Date()
 

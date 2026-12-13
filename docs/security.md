@@ -50,6 +50,13 @@ to a service that the guest chose to listen with. gvproxy listens on
 `127.0.0.1` only and never on the Mac's other addresses, so the service
 is not exposed to the network.
 
+**The local network.** A machine with a card on the Mac's network
+(`bridge`, off by default) is a machine on that network: whatever
+listens in the guest on that card is open to every device there, as far
+as the guest's own firewall allows. Nothing of the Mac's is opened by
+it. `underlayd` has the `com.apple.security.virtualization` entitlement
+for this, which lets it start vmnet interfaces without being root.
+
 **Revealing files.** Revealing a file in the Finder executes nothing.
 Opening it could run whatever the guest wrote into a share, so the host
 does not open files.

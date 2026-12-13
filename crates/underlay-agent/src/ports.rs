@@ -109,11 +109,13 @@ impl Ports {
     }
 }
 
-/// The guest's address on the way out, which is where the host reaches it.
+/// The guest's address on the way to the host's proxy, which is where the
+/// host reaches it. Not the way out: with a card on the Mac's network as
+/// well, that may be the other one.
 fn address() -> Option<Ipv4Addr> {
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
     // Nothing is sent: connecting a datagram socket only picks the route.
-    s.connect("192.0.2.1:9").ok()?;
+    s.connect("192.168.127.1:9").ok()?;
     match s.local_addr().ok()?.ip() {
         std::net::IpAddr::V4(a) if !a.is_loopback() && !a.is_unspecified() => Some(a),
         _ => None,

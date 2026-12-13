@@ -448,9 +448,36 @@ a time.
 | `cpus` | All of the Mac's cores but two |
 | `memoryMiB` | Half of the Mac's memory |
 | `diskGiB` | 128. The disk can be enlarged but not shrunk. |
+| `bridge` | None. The Mac's network interface that the machine has a second network card on. |
 
 These values are read when the guest starts. The settings window
 indicates when a change requires a restart.
+
+### The local network
+
+The guest's network is gvproxy's: a private network on which only the Mac
+reaches the guest. A machine whose `bridge` names one of the Mac's
+interfaces also gets a second network card on that interface's network.
+The guest asks the network's DHCP server for an address as any machine
+there does, and the other machines reach it at that address.
+
+`underlayd --bridge INTERFACE` starts a vmnet interface bridged to the
+Mac's, and passes Ethernet frames between it and libkrun over a pair of
+datagram sockets (`bridge.rs`, `vmnet.c`). No helper runs as root: macOS
+lets a process start the interface if it is signed with the
+`com.apple.security.virtualization` entitlement, which `underlayd` has
+beside the hypervisor's. If vmnet refuses, `underlayd` logs it and
+starts the guest without the card.
+
+vmnet gives an interface the MAC address it gave the same identifier
+before. The identifier is made from the path of the machine's disk and
+the interface's name, so a machine keeps its address on a network from
+one start to the next, and two machines have different ones.
+
+The card is the guest's second, and gvproxy's stays the first. The
+forwarded ports go on as they do without it, and NetworkManager prefers
+the first card's route out. The second card has no checksum or segmentation offloads:
+what goes to the Mac's network is whole frames.
 
 ### Building the disk
 

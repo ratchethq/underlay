@@ -6,6 +6,7 @@
 //! how the harness and development use it.
 
 mod agent;
+mod bridge;
 mod control;
 mod display;
 mod forward;
@@ -62,6 +63,12 @@ struct Args {
     /// Network through a vfkit-style unixgram socket (gvproxy -listen-vfkit).
     #[arg(long)]
     net: Option<PathBuf>,
+    /// Gives the guest a second network card, bridged to this interface of
+    /// the Mac's (en0, say): the guest gets an address of its own on the
+    /// Mac's network, and the machines there reach it. Started without if
+    /// macOS will not have it.
+    #[arg(long, value_name = "INTERFACE")]
+    bridge: Option<String>,
     /// Where KosmicKrisp logs the shaders it compiles; compiled again at
     /// start so Metal's cache has them before the guest asks (shaders.rs).
     #[arg(long)]
@@ -311,6 +318,25 @@ fn main() -> Result<()> {
                     krun::NET_FLAG_VFKIT,
                 ),
             )?;
+        }
+    }
+    // After the proxy's card, which stays the first: the forwarded ports
+    // are reached through it.
+    if let Some(ifname) = &args.bridge {
+        match bridge::start(ifname, &args.disk) {
+            Ok((fd, mut mac)) => {
+                // No offloads: what goes to the Mac's network is whole
+                // frames with their checksums made.
+                unsafe {
+                    k(
+                        "krun_add_net_unixgram",
+                        krun::krun_add_net_unixgram(ctx, std::ptr::null(), fd, mac.as_mut_ptr(), 0, 0),
+                    )?;
+                }
+                let mac = mac.map(|b| format!("{b:02x}")).join(":");
+                log::info!("bridge: a card on {ifname}'s network, {mac}");
+            }
+            Err(e) => log::warn!("bridge: {ifname}: {e:#}; starting without"),
         }
     }
     // Sound plays through the Mac's default output (patch 0012); a unit is

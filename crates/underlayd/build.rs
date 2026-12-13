@@ -18,6 +18,10 @@ fn main() {
     println!("cargo:rustc-link-search=native={}", lib.display());
     println!("cargo:rustc-link-lib=dylib=krun-efi");
     println!("cargo:rustc-link-arg=-Wl,-rpath,{}", lib.display());
+    // The bridged network card's vmnet half (bridge.rs).
+    println!("cargo:rerun-if-changed=src/vmnet.c");
+    cc::Build::new().file("src/vmnet.c").flag("-fblocks").compile("underlay_vmnet");
+    println!("cargo:rustc-link-lib=framework=vmnet");
     println!(
         "cargo:rustc-env=UNDERLAY_VENDOR_PREFIX={}",
         lib.parent().unwrap().display()

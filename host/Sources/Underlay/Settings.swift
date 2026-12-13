@@ -10,6 +10,7 @@ import SwiftUI
 struct MachineSettings: Equatable {
     var cpus = Bundled.cpus
     var memoryMiB = Bundled.memoryMiB
+    var bridge = Machines.current.bridge ?? ""
     var diskBytes = Bundled.diskBytes
     var shares = Config.shares
 }
@@ -19,6 +20,9 @@ final class SettingsModel: ObservableObject {
 
     @Published var cpus: Double { didSet { Machines.update { $0.cpus = Int(cpus) } } }
     @Published var memoryGB: Double { didSet { Machines.update { $0.memoryMiB = Int(memoryGB) * 1024 } } }
+    /// The interface the machine's second network card is on; empty: none.
+    @Published var bridge: String { didSet { Machines.update { $0.bridge = bridge.isEmpty ? nil : bridge } } }
+    let bridges = Bridges.all
     @Published var diskGB: Int { didSet { Machines.update { $0.diskGiB = diskGB } } }
     @Published var shares: [SharedFolder] { didSet { Config.shares = shares } }
     @Published var clipToLinux: Bool { didSet { Config.clipboardToLinux = clipToLinux } }
@@ -78,6 +82,7 @@ final class SettingsModel: ObservableObject {
         let flag = { (key: String, value: Bool) in UserDefaults.standard.object(forKey: key) as? Bool ?? value }
         cpus = Double(Bundled.cpus)
         memoryGB = Double(max(1, Bundled.memoryMiB / 1024))
+        bridge = Machines.current.bridge ?? ""
         let disk = Int(Bundled.diskBytes >> 30)
         let size = (try? FileManager.default.attributesOfItem(atPath: Bundled.disk.path)[.size] as? NSNumber)?.intValue ?? 0
         // The disk only grows: never offer less than it is.
@@ -96,7 +101,7 @@ final class SettingsModel: ObservableObject {
     }
 
     var machine: MachineSettings {
-        MachineSettings(cpus: Int(cpus), memoryMiB: Int(memoryGB) * 1024, diskBytes: UInt64(diskGB) << 30, shares: shares)
+        MachineSettings(cpus: Int(cpus), memoryMiB: Int(memoryGB) * 1024, bridge: bridge, diskBytes: UInt64(diskGB) << 30, shares: shares)
     }
 
     var needsRestart: Bool { booted.map { $0 != machine } ?? false }
@@ -290,6 +295,19 @@ private struct MachineTab: View {
                 } label: {
                     Text("Disk")
                     Text("\(Config.gigabytes(model.diskUsed)) used on the Mac. It can grow, not shrink.")
+                }
+            }
+            Section {
+                Picker(selection: $model.bridge) {
+                    Text("Off").tag("")
+                    ForEach(model.bridges) { Text("\($0.name) (\($0.id))").tag($0.id) }
+                    // One the machine was set to that this Mac lacks now.
+                    if !model.bridge.isEmpty, !model.bridges.contains(where: { $0.id == model.bridge }) {
+                        Text("\(model.bridge), not connected").tag(model.bridge)
+                    }
+                } label: {
+                    Text("On the local network")
+                    Text("Linux gets an address of its own on this network, and other devices there can reach it.")
                 }
             }
             EncryptionSection(model: model)

@@ -77,6 +77,7 @@ service.
 |---|---|
 | `--kernel Image [--initrd FILE]` | Boots a kernel directly instead of through the firmware |
 | `--pace guest` | Uses the guest's own vblank timer instead of host pacing |
+| `--bridge INTERFACE` | Gives the guest a second network card on the network of one of the Mac's interfaces, such as `en0` |
 | `--share-owner UID:GID` | Sets the owner that shared files have in the guest |
 | `--disk-key-file FILE`, `--disk-pass-file FILE` | Answers disk unlock requests without the app |
 
