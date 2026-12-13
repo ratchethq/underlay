@@ -90,5 +90,19 @@ EOF
     chmod 755 "$out/usr/bin/$cmd"
 done
 
+# The first login's setup enables owed, Omarchy's wallpaper engine, and
+# installs its hook. owe is a program Omarchy builds, which is not built
+# here, so the step failed, and Omarchy runs the whole setup again at each
+# login until every step passes: its welcome notices came once more every
+# time. Without owe the step leaves both out.
+units=$out/usr/share/omarchy/install/user/first-run/enable-user-units.sh
+if [[ ! -e $out/usr/lib/systemd/user/owed.service ]]; then
+    grep -qx '  owed\.service' "$units"
+    grep -qx 'omarchy-hook-install theme-set /usr/share/owe/10-owe-sync' "$units"
+    sed -i -e '/^  owed\.service$/d' \
+        -e 's|^omarchy-hook-install theme-set /usr/share/owe/10-owe-sync$|[ ! -e /usr/share/owe/10-owe-sync ] \|\| &|' "$units"
+    bash -n "$units"
+fi
+
 echo "stage: Omarchy $(sed -n 's/^omarchy=//p' "$out/usr/share/underlay/omarchy.requires") staged;" \
     "$(wc -l < "$out/usr/share/underlay/omarchy-skipped") Arch-only files left out"

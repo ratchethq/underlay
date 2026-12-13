@@ -258,7 +258,8 @@ Not built, so the parts of Omarchy that call them do not work:
 
 - Omarchy's own programs: `omarchy-splashd`, `omarchy-tiny-launcher`,
   `-status` and `-background`, `omarchy-hyprland-titlebars`,
-  `omarchy-screensaver`, and the apps of its menu (`omacalc`, `omawrite`,
+  `omarchy-screensaver`, `owe` (the wallpaper engine, for backgrounds
+  that move), and the apps of its menu (`omacalc`, `omawrite`,
   `omaview`, `omacut`, `omasnap`, `aether`, `folio`, `plain`, `signed` and
   others). Each has a recipe in `omarchy-pkgs` with a `build()` step; an
   RPM or a build stage per program is the remaining work.
@@ -351,6 +352,12 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   `/etc/chromium/chromium.conf` reads it. Omarchy's three extensions
   load, and its list of features and the image's Vulkan list reach the
   GPU process as one
+- In a window the pointer lands where the Mac's cursor is, with bars
+  at the picture's sides
+- Omarchy's setup at an account's first login completes and does not
+  run again at the second: its welcome notices come once. `stage` takes
+  the wallpaper engine, which is not built, out of the step that
+  enables the account's units
 - Omarchy's three sudoers rules, as an account in `wheel` with no
   terminal: the two theme helpers and `timedatectl set-timezone` run
   without a password, and sudo still asks for one for anything else
