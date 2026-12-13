@@ -50,6 +50,13 @@ to a service that the guest chose to listen with. gvproxy listens on
 `127.0.0.1` only and never on the Mac's other addresses, so the service
 is not exposed to the network.
 
+**USB devices.** A device is given to the guest only by someone running
+`underlay-usb` on the Mac, as root for a device macOS has drivers on. The
+guest cannot ask for one. Its drivers then talk to the device directly:
+a device given to a compromised guest is that guest's to reprogram.
+`underlay-usb` takes requests from the guest's kernel and bounds their
+sizes; it runs as root while it does.
+
 **Revealing files.** Revealing a file in the Finder executes nothing.
 Opening it could run whatever the guest wrote into a share, so the host
 does not open files.

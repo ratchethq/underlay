@@ -77,6 +77,7 @@ service.
 |---|---|
 | `--kernel Image [--initrd FILE]` | Boots a kernel directly instead of through the firmware |
 | `--pace guest` | Uses the guest's own vblank timer instead of host pacing |
+| `--usb PATH` | Makes the socket that `host/.build/release/underlay-usb attach --socket PATH VENDOR:PRODUCT` gives the guest a USB device through |
 | `--share-owner UID:GID` | Sets the owner that shared files have in the guest |
 | `--disk-key-file FILE`, `--disk-pass-file FILE` | Answers disk unlock requests without the app |
 

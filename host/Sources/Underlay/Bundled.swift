@@ -211,6 +211,8 @@ enum Bundled {
         // `underlay` command finds the machine, and gvproxy's API.
         let dir = net.deletingLastPathComponent()
         args += ["--exec", dir.appendingPathComponent("exec.sock").path]
+        // Where `underlay-usb` offers the machine a USB device of the Mac's.
+        args += ["--usb", dir.appendingPathComponent("usb.sock").path]
         if Config.forwardPorts { args += ["--forward", dir.appendingPathComponent("api.sock").path] }
         if Config.openOnMac {
             args += ["--host-open"]
