@@ -381,11 +381,14 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 - The series selection, the kernel-version-to-source mapping, and the
   text substitutions the Containerfile makes
 - Shell syntax and shellcheck for every script; the workflow as YAML
+- `dist/bundle.sh -i` packs the disk into `Underlay.app` (1.7 GB) and
+  the bundle's signature verifies
 
 Not checked:
 
-- First boot with an account from the app's first run, which is the
-  path that sets the desktop up by itself
+- The bundled app started: unpacking its disk, and first boot with an
+  account from the app's first run, which is the path that sets the
+  desktop up by itself
 - A video as the background, which is what `owe` draws itself
 - The rest of Omarchy in use: its menus and panels, and what the
   programs listed above leave not working

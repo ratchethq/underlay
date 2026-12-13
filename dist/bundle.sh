@@ -151,7 +151,13 @@ if not sdks:
 if sdks:
     have = {"dyld_stub_binder"}
     for t in glob.glob(sdks[-1] + "/usr/lib/system/*.tbd") + [sdks[-1] + "/usr/lib/libSystem.B.tbd"]:
-        have |= set(re.findall(r"[\s\[,'\"](_[\w$.]+)", open(t, errors="ignore").read()))
+        text = open(t, errors="ignore").read()
+        have |= set(re.findall(r"[\s\[,'\"](_[\w$.]+)", text))
+        # Objective-C classes are listed by name alone; a Swift helper
+        # refers to libdispatch's as symbols.
+        for group in re.findall(r"objc-classes:\s*\[([^\]]*)\]", text):
+            for name in re.findall(r"[\w$.]+", group):
+                have |= {"_OBJC_CLASS_$_" + name, "_OBJC_METACLASS_$_" + name}
     bad = []
     for p in [os.path.join(fw, b) for b in names.values()] + glob.glob(os.path.join(contents, "Helpers", "*")):
         out = subprocess.run(["nm", "-m", "-u", p], capture_output=True, text=True).stdout
