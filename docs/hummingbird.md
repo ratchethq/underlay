@@ -289,7 +289,10 @@ Not built, so the parts of Omarchy that call them do not work:
   command's pipes to systemd, and one for systemd to give a command's
   terminal to the account it runs as. The first three are given to
   every unconfined service, not to the agent alone, and the fourth
-  covers every terminal with the generic label.
+  covers every terminal with the generic label. A fifth is not the
+  agent's: `login` may search the policy store in `/usr/lib/selinux`,
+  where libselinux looks for an account's login mapping after
+  `/etc/selinux`.
 
 ## What has and has not been checked
 
@@ -353,6 +356,7 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   without a password, and sudo still asks for one for anything else
 - `underlay-desktop set` from a root login shell (umask 027) leaves a
   session file an ordinary account reads
+- A login on the console leaves no SELinux denial in the audit log
 - An account made with `useradd` gets a home labelled
   `user_home_dir_t`, and the boot leaves no SELinux denial in the audit
   log
@@ -373,9 +377,8 @@ Not checked:
 - Why the account prompt of one first boot ended with an interrupt
   signal, leaving a login prompt and no account
   (`systemctl start underlay-firstboot` brings it back)
-- Two SELinux denials a login leaves in the audit log, neither stopping
-  anything seen: `login` searching a `policy_src_t` directory, and
-  systemd writing to a pipe of a command the agent ran
+- One SELinux denial seen once in the audit log and stopping nothing
+  seen: systemd writing to a pipe of a command the agent ran
 - That `start-hyprland` passes `--config` through to Hyprland, which the
   plain session relies on (`files/session-hyprland`)
 - That the kernel source tarball is served for an abbreviated commit, the

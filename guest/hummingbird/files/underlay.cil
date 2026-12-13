@@ -17,3 +17,11 @@
 ; let init change a generic terminal's owner: root's shell started (it
 ; owns the terminal already), any other account's ended with status 208.
 (allow init_t devpts_t (chr_file (setattr)))
+
+; libselinux looks for an account's own login mapping in
+; /etc/selinux/targeted/logins and then in /usr/lib/selinux/targeted/logins,
+; where Hummingbird keeps the policy store. The store is policy_src_t,
+; which login may not search, so each login on a console was denied the
+; second lookup. It came to nothing either way, as there is no such
+; file; with this it fails as the first does, with "no such file".
+(allow local_login_t policy_src_t (dir (search)))
