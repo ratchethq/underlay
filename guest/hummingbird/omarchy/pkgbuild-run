@@ -7,10 +7,14 @@
 #
 # PKGBUILDS_DIR is omarchy-pkgs' pkgbuilds/. Only what these recipes use of
 # makepkg is here: git sources pinned to a commit or tag, and release
-# tarballs and zips with a sha256. There is no build() step run: this is for
-# packages of files (omarchy, omarchy-settings, the themes), not programs.
+# tarballs and zips with a sha256. Most of these are packages of files
+# (omarchy, omarchy-settings, the themes) and only package() runs.
+#
+# For a program, BUILD=1 runs the recipe's build() first, with what it needs
+# to compile already installed. CHECK, if set, is a command run after it in
+# the directory build() ran in, in place of the recipe's check().
 set -euo pipefail
-[[ $# == 3 ]] || { sed -n '2,11p' "$0" >&2; exit 2; }
+[[ $# == 3 ]] || { sed -n '2,15p' "$0" >&2; exit 2; }
 recipes=$(cd "$1" && pwd) name=$2
 mkdir -p "$3"
 pkgdir=$(cd "$3" && pwd)
@@ -71,6 +75,11 @@ done
 
 cd "$srcdir"
 if declare -F prepare >/dev/null; then prepare; fi
+if [[ ${BUILD:-0} == 1 ]]; then
+    cd "$srcdir"
+    build
+    if [[ -n ${CHECK:-} ]]; then (cd "$srcdir" && bash -euo pipefail -c "$CHECK"); fi
+fi
 cd "$srcdir"
 package
 # shellcheck disable=SC2154

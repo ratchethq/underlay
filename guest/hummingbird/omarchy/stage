@@ -11,10 +11,12 @@
 # behind and listed in OUT/usr/share/underlay/omarchy-skipped, so nothing of
 # Omarchy's is dropped without a record.
 #
-# Programs Omarchy builds itself (its splash, launcher, title bars and the
-# apps of its menu) are not built here: see docs/hummingbird.md.
+# Of the programs Omarchy builds itself, owe, its wallpaper engine, is built
+# here (BUILD_OWE=1, with what it compiles against installed). The others
+# (its splash, launcher, title bars and the apps of its menu) are not: see
+# docs/hummingbird.md.
 set -euo pipefail
-[[ $# == 2 ]] || { sed -n '2,15p' "$0" >&2; exit 2; }
+[[ $# == 2 ]] || { sed -n '2,17p' "$0" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 recipes=$1 out=$2
 stage=$(mktemp -d)
@@ -29,10 +31,20 @@ for name in $names; do
     "$here/pkgbuild-run" "$recipes" "$name" "$stage"
 done
 
+# owe's own tests, but for the two that have ffmpeg encode with libx264:
+# Fedora's ffmpeg has no such encoder, so owe plays videos and stills here
+# and cannot turn a GIF into the video it would play.
+if [[ ${BUILD_OWE:-0} == 1 ]]; then
+    BUILD=1 CHECK='meson test -C build --print-errorlogs \
+        $(meson test -C build --list | sed "s/^owe://" | grep -vxE "media|transition")' \
+        "$here/pkgbuild-run" "$recipes" owe "$stage"
+fi
+
 # Paths kept, relative to the root. A directory is kept whole.
 keep=(
     usr/bin
     usr/share/omarchy
+    usr/share/owe
     usr/share/polkit-1
     usr/share/uwsm
     usr/share/fontconfig
@@ -90,11 +102,10 @@ EOF
     chmod 755 "$out/usr/bin/$cmd"
 done
 
-# The first login's setup enables owed, Omarchy's wallpaper engine, and
-# installs its hook. owe is a program Omarchy builds, which is not built
-# here, so the step failed, and Omarchy runs the whole setup again at each
-# login until every step passes: its welcome notices came once more every
-# time. Without owe the step leaves both out.
+# The first login's setup enables owed, the wallpaper engine, and installs
+# its hook. Where owe is not built that step failed, and Omarchy runs the
+# whole setup again at each login until every step passes: its welcome
+# notices came once more every time. Without owe the step leaves both out.
 units=$out/usr/share/omarchy/install/user/first-run/enable-user-units.sh
 if [[ ! -e $out/usr/lib/systemd/user/owed.service ]]; then
     grep -qx '  owed\.service' "$units"

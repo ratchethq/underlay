@@ -52,8 +52,16 @@ RUN kver=$(cd /usr/lib/modules && echo *) && \
     guest/hummingbird/kmod/build-kmods.sh prepare "${kver}" /work/kmod && \
     guest/hummingbird/kmod/build-kmods.sh build "${kver}" /work/kmod /out
 
+# owe, Omarchy's wallpaper engine, is compiled here; the rest of Omarchy is
+# files. Its tests draw with Mesa's software renderer.
 RUN mkdir -p /out/usr/share/underlay && \
     if [ "${OMARCHY}" = 1 ]; then \
+        dnf -y install meson ninja-build pkgconf-pkg-config python3 \
+            wayland-devel wayland-protocols-devel libglvnd-devel libepoxy-devel \
+            mesa-libEGL-devel mesa-libGLES-devel mesa-libGL-devel mesa-dri-drivers \
+            mpv-devel libavformat-free-devel libavcodec-free-devel \
+            libavutil-free-devel libswscale-free-devel systemd-devel ffmpeg-free && \
+        export BUILD_OWE=1 && \
         git init -q /work/omarchy-pkgs && cd /work/omarchy-pkgs && \
         git remote add origin "${OMARCHY_PKGS_REPO}" && \
         git fetch -q --depth 1 origin "${OMARCHY_PKGS_COMMIT}" && git checkout -q FETCH_HEAD && \
@@ -165,6 +173,10 @@ RUN set -eu; \
     find /etc/sudoers.d -type f -exec chmod 440 {} +; \
     visudo -c; \
     if [ "${OMARCHY}" = 1 ]; then test -e /etc/sudoers.d/omarchy-theme-splash; fi; \
+    # owe was linked in the build stage: every library it names is here. \
+    if [ "${OMARCHY}" = 1 ]; then \
+        ! ldd /usr/bin/owe /usr/bin/owed /usr/bin/owe-render | grep 'not found'; \
+    fi; \
     # firstboot speaks of the distribution in two places. \
     sed -i -e 's/Arch Linux ARM, running on Underlay\./Fedora Hummingbird, running on Underlay./' \
            -e 's/log in\. Install whatever you like with pacman from there\./log in. The system is an image: `bootc upgrade` updates it./' \

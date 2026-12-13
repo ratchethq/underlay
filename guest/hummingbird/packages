@@ -61,6 +61,10 @@ uwsm
 python3-pyxdg
 # dbus-monitor, which omarchy-system-sleep-monitor watches logind with.
 dbus-tools
+# What owe, Omarchy's wallpaper engine, links against and runs.
+mpv-libs
+ffmpeg-free
+libepoxy
 gum
 jq
 git-core

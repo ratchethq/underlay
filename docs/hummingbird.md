@@ -232,6 +232,11 @@ In the image:
 - The uwsm session environment and user units
 - Hyprland 0.57, Quickshell, uwsm, hyprlock, hypridle, hyprpicker,
   hyprsunset, SwayOSD and the portal, from the COPR
+- `owe`, Omarchy's wallpaper engine, compiled in the image's build
+  stage from its recipe in `omarchy-pkgs`, with its own tests run. Two
+  of them are left out, and with them one thing it does: it has ffmpeg
+  turn a GIF into a video with `libx264`, which Fedora's ffmpeg lacks,
+  so a GIF cannot be a background here
 - JetBrainsMono Nerd Font, which the shell takes its icons from and
   Fedora does not package: staged from the recipe in `omarchy-pkgs`
   (`ttf-jetbrains-mono-nerd-basic`), which takes the Nerd Fonts release
@@ -258,11 +263,11 @@ Not built, so the parts of Omarchy that call them do not work:
 
 - Omarchy's own programs: `omarchy-splashd`, `omarchy-tiny-launcher`,
   `-status` and `-background`, `omarchy-hyprland-titlebars`,
-  `omarchy-screensaver`, `owe` (the wallpaper engine, for backgrounds
-  that move), and the apps of its menu (`omacalc`, `omawrite`,
+  `omarchy-screensaver`, and the apps of its menu (`omacalc`, `omawrite`,
   `omaview`, `omacut`, `omasnap`, `aether`, `folio`, `plain`, `signed` and
-  others). Each has a recipe in `omarchy-pkgs` with a `build()` step; an
-  RPM or a build stage per program is the remaining work.
+  others). Each has a recipe in `omarchy-pkgs` with a `build()` step,
+  which `pkgbuild-run` runs when asked (`BUILD=1`), as it does for
+  `owe`; what each needs to compile is the remaining work.
 - Omarchy's patched Quickshell (0.3.2 plus seven commits); the COPR's is
   plain 0.3.2
 - Proprietary or Arch-only software in its base list: Google Chrome
@@ -308,7 +313,7 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   `guest/kernel` applying with no fuzz; `depmod` resolves `virtio-gpu`
   and `underlay_power` to `updates/`, and both are in the initramfs
 - `pkgbuild-run` and `stage` complete on Omarchy's recipes: Omarchy
-  4.6.1 staged, 146 Arch-only files left out
+  4.6.1 staged, 149 Arch-only files left out
 - Every name in `guest/hummingbird/packages` resolves
 - `bootc container lint` passes, with two warnings: content left in
   `/run` and `/tmp`, and content in `/var` without tmpfiles.d entries
@@ -355,9 +360,13 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
 - In a window the pointer lands where the Mac's cursor is, with bars
   at the picture's sides
 - Omarchy's setup at an account's first login completes and does not
-  run again at the second: its welcome notices come once. `stage` takes
-  the wallpaper engine, which is not built, out of the step that
-  enables the account's units
+  run again at the second: its welcome notices come once (seen on an
+  image without `owe`, where `stage` takes it out of the step that
+  enables the account's units; with `owe` the first login's setup
+  completes too, the second login not tried)
+- `owe` builds and 16 of its 18 tests pass in the build; in a session
+  `owed` starts, finds Hyprland and stays up, leaving a still
+  background to the shell
 - Omarchy's three sudoers rules, as an account in `wheel` with no
   terminal: the two theme helpers and `timedatectl set-timezone` run
   without a password, and sudo still asks for one for anything else
@@ -377,6 +386,7 @@ Not checked:
 
 - First boot with an account from the app's first run, which is the
   path that sets the desktop up by itself
+- A video as the background, which is what `owe` draws itself
 - The rest of Omarchy in use: its menus and panels, and what the
   programs listed above leave not working
 - Full screen, which wants the Accessibility permission for the system
