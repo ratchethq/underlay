@@ -1,71 +1,110 @@
-<p align="center">
-  <img src="site/media/icon.png" width="128" alt="">
-</p>
-
-<h1 align="center">Underlay</h1>
+<h1 align="center">Underlay · Hummingbird</h1>
 
 <p align="center">
-  Arch Linux on an Apple silicon Mac, full screen, as a single Mac app.
+  Fedora Hummingbird with the Omarchy desktop on an Apple silicon Mac,<br>
+  full screen, as a single Mac app.
 </p>
 
-Underlay runs stock Arch Linux ARM in a virtual machine and gives it the
-whole display, the keyboard and the trackpad. Linux renders on the Mac's
-GPU at the panel's refresh rate. macOS keeps running underneath and
-provides the drivers, the GPU and power management, and it is one
-keystroke away.
+This is a fork of [Underlay](https://github.com/seg6/underlay) by
+[seg6](https://github.com/seg6). Underlay runs Linux in a virtual machine
+on a Mac and gives it the whole display, the keyboard and the trackpad,
+rendering on the Mac's GPU at the panel's refresh rate. Upstream's guest
+is Arch Linux ARM. This fork adds a second one and is built around it:
 
-There is nothing to install besides the app. On first launch Underlay
-asks for a Linux account and a desktop, downloads Arch Linux ARM from its
-mirrors, builds the disk and boots it.
+- **Fedora Hummingbird**, an image-based Fedora. The whole system is one
+  container image and `/usr` is read-only.
+- **bootc**. The image is built with `podman` from a Containerfile,
+  written to a disk, and updated in place with `bootc upgrade`.
+- **Omarchy's desktop**. Hyprland set up as
+  [Omarchy](https://omarchy.org) sets it up: its shell, themes, menus and
+  key bindings, staged from Omarchy's own recipes at a pinned release.
 
-## Features
+## Credits
 
-| Area | What Underlay provides |
+The app, `underlayd`, the patches to libkrun, virglrenderer, Mesa and the
+kernel, the guest agent and nearly all of the documentation are the work
+of the upstream project, [seg6/underlay](https://github.com/seg6/underlay).
+Everything that makes a Linux desktop on a Mac feel native here comes
+from there. If this is useful to you, consider supporting upstream's
+author on [Ko-fi](https://ko-fi.com/seg6_).
+
+The desktop is [Omarchy](https://github.com/basecamp/omarchy)'s, and the
+base image is the Fedora Hummingbird community's
+(`quay.io/hummingbird-community/bootc-os`).
+
+## Status
+
+The image and the disk build. The disk boots in the app to Hyprland with
+Omarchy's shell, drawn through the Mac's GPU, with SELinux enforcing.
+Parts of it are untried, among them the bundled app's first run and much
+of Omarchy in daily use.
+[docs/hummingbird.md](docs/hummingbird.md#what-has-and-has-not-been-checked)
+lists exactly what has run and what has not.
+
+There are no releases of this fork yet. It is built from source.
+
+## What is different from upstream
+
+| Area | This fork |
 |---|---|
-| Display | A Wayland desktop at the panel's native resolution and 120 Hz, paced by the Mac's vsync. External displays are supported. |
-| Graphics | Vulkan 1.4 on the Mac's GPU through Venus and KosmicKrisp, and OpenGL 4.6 through Zink. |
-| Input | Every key reaches Linux, including system shortcuts and media keys. The trackpad is passed through as a multitouch touchpad, so scrolling, tapping and gestures are handled by libinput. |
-| Boot | A login prompt in under a second. The guest boots by EFI and systemd-boot from its own disk. |
-| Hardware | Sound, the microphone, networking, the battery, the lid, sleep, the clock and the time zone. |
-| Storage | A sparse disk image that grows on demand, with optional LUKS encryption unlocked by the Mac's keychain after Touch ID, or by a passphrase. |
-| Shared folders | Selected Mac folders appear in Linux under `/mnt/mac`. |
-| Clipboard | One clipboard for text and images, synchronised when switching between Linux and macOS. |
-| Networking | A server that listens in Linux is reachable at `localhost` on the Mac. A machine can also have an address of its own on the Mac's network. |
-| Command line | `underlay CMD` runs a command in Linux from the Mac's terminal. `mac-open` in Linux opens a URL, a shared file or a Mac application. |
-| Desktop integration | Mac applications in the Linux launcher, Linux notifications on the Mac, the Mac's media player exposed over MPRIS, and Touch ID for `sudo` and polkit. |
-| Machines | Several independent Linux installations, one running at a time. The first run offers KDE Plasma, Hyprland, GNOME or a plain console. |
+| Guest | Fedora Hummingbird as a bootc image (`guest/hummingbird/`), beside the Arch guest, which still builds |
+| Kernel | Hummingbird's own, with two modules built for it from upstream's patches, instead of a kernel built from source |
+| Desktop | In the image: Hyprland as Omarchy, or plain Hyprland. `underlay-desktop` switches between them |
+| Updates | `sudo bootc upgrade && sudo reboot`, from the registry the image is pushed to |
+| Security | SELinux enforcing, with a policy module for the guest agent |
+| Virtual machines in Linux | On an M3 or later, a machine can be given KVM (`/dev/kvm`) from its settings |
+| Memory | Memory that Linux frees goes back to the Mac |
+| USB | `underlay-usb attach VENDOR:PRODUCT` gives the running machine one of the Mac's USB devices |
+| Networking | A machine can have an address of its own on the Mac's network |
+
+What the guest gets from the Mac is the same as upstream's: a Wayland
+desktop at native resolution paced by the Mac's vsync, Vulkan 1.4 and
+OpenGL 4.6 on the Mac's GPU, every key and the trackpad as a multitouch
+touchpad, sound, the microphone, the battery, sleep, shared folders
+under `/mnt/mac`, one clipboard, and Touch ID for `sudo`.
 
 ### Known limitations
 
 - The camera is not available in Linux.
 - Video decoding is not hardware accelerated.
-- Touch ID does not unlock Linux screen lockers.
+- Disk encryption from the app's settings is not ported to this guest.
+- Boot is slower than the Arch guest's: there is a boot loader timeout
+  and an initramfs stage.
+- Some of Omarchy is left out or does not work: what configures Arch,
+  its package and update commands, and several of its own apps, which
+  are not built yet.
+  [docs/hummingbird.md](docs/hummingbird.md#omarchy-what-is-in-and-what-is-not)
+  has the list.
+- The first-run window, the icon and some wording in the app still say
+  Arch.
 
 ## Requirements
 
 - A Mac with Apple silicon
 - macOS 26 or later
-- A network connection for the first run, which downloads between 1 and 3 GB
-  depending on the desktop chosen
+- To build: Xcode's command-line tools, Rust, Go, the Homebrew packages
+  listed in [docs/building.md](docs/building.md), and `podman` with a
+  rootful machine (`podman machine init --rootful`)
 
-## Installation
+## Building
 
-1. Download `Underlay.dmg` from the
-   [latest release](https://github.com/seg6/underlay/releases/latest).
-2. Drag Underlay to the Applications folder and open it.
-3. macOS blocks the first launch. Allow it from Terminal:
+```sh
+vendor/build.sh                 # libkrun, virglrenderer and KosmicKrisp with the project's patches
+dist/dev-build.sh               # underlayd and the app
+guest/hummingbird/build.sh -t ghcr.io/YOU/underlay-hummingbird:latest
+                                # the image, and target/hummingbird/disk.img
+dist/bundle.sh -i target/hummingbird/disk.img
+                                # target/Underlay.app with the disk inside, about 1.7 GB
+```
 
-   ```sh
-   xattr -dr com.apple.quarantine /Applications/Underlay.app
-   ```
-
-   Or open System Settings, go to Privacy & Security and choose Open Anyway.
-4. Follow the first-run window. Setup takes a few minutes, most of it
-   downloading packages.
+Copy `target/Underlay.app` to `/Applications` and open it. The first run
+asks for a Linux account, unpacks the disk and boots it. To run from the
+checkout instead, in a window, see
+[docs/hummingbird.md](docs/hummingbird.md#building).
 
 ## Usage
 
-Every key goes to Linux. Underlay reserves a small set of chords that use
+Every key goes to Linux. The app reserves a small set of chords that use
 Control-Option-Command:
 
 | Shortcut | Action |
@@ -77,7 +116,8 @@ Control-Option-Command:
 | ⌃⌥⌘Q | Shut Linux down and quit |
 | ⌃⌥⌘F | Show or hide the frame rate overlay |
 
-Holding Control-Option-Command shows this list on screen.
+In the desktop, Omarchy's bindings apply. Super is the Command key:
+Super+Space opens the launcher and Super+K shows the key bindings.
 
 From the Mac's terminal, once the command-line tool is installed from
 the settings window:
@@ -88,20 +128,17 @@ underlay make -j8         # run one command; the exit status is the command's
 tar c . | underlay tar x  # pipes work in both directions
 ```
 
-The guest is an ordinary Arch Linux installation. It is updated with
-`pacman -Syu`, kernel included.
-
-## Building from source
-
-Building needs Xcode's command-line tools, Rust and a few Homebrew
-packages on the Mac, and an Arch Linux ARM machine for the guest kernel
-and packages. [docs/building.md](docs/building.md) has the full
-instructions.
+The system is an image, so it is not changed package by package. It is
+updated as a whole:
 
 ```sh
-vendor/build.sh     # libkrun, virglrenderer and KosmicKrisp with this project's patches
-dist/dev-build.sh   # underlayd and the app
+sudo bootc upgrade && sudo reboot
 ```
+
+## Working on this fork
+
+[AGENTS.md](AGENTS.md) describes the branches, the commit style and how
+changes are taken from upstream.
 
 ## Documentation
 
@@ -109,26 +146,23 @@ dist/dev-build.sh   # underlayd and the app
 |---|---|
 | [Architecture](docs/architecture.md) | The components, the repository layout and how each subsystem works |
 | [Building](docs/building.md) | Building the host, the guest packages, the disk image and the app bundle |
-| [Fedora Hummingbird guest](docs/hummingbird.md) | A second guest: Fedora Hummingbird with Hyprland set up as Omarchy; not yet built or booted |
+| [Fedora Hummingbird guest](docs/hummingbird.md) | The Hummingbird guest: how it is built, updated and set up, what of Omarchy is in it, and what has been checked |
 | [Design decisions](docs/design.md) | The significant technical choices and the alternatives that were considered |
 | [Security](docs/security.md) | The trust boundary between the guest and the host |
 | [Patches](docs/patches.md) | The patches carried on libkrun, virglrenderer, Mesa and the Linux kernel |
 | [Benchmarking](docs/benchmarking.md) | The measurement harness and its suites |
 
-## Support
-
-Underlay is free. If it is useful to you, you can support its development on
-[Ko-fi](https://ko-fi.com/seg6_).
-
 ## Licence
 
-Underlay is licensed under the GNU General Public License, version 3. See
-[LICENSE](LICENSE).
+Licensed under the GNU General Public License, version 3, as upstream is.
+See [LICENSE](LICENSE).
 
 The patch series modify other projects and remain under those projects'
 licences: `patches/libkrun` is Apache-2.0, `patches/mesa` and
 `patches/virglrenderer` are MIT, and the kernel patches in `guest/kernel`
-are GPL-2.0.
+are GPL-2.0. Omarchy is MIT-licensed; its files are fetched when the image
+is built and are not in this repository.
 
-Underlay is an independent project. It is not affiliated with Arch Linux,
-Arch Linux ARM or Apple.
+This is an independent project. It is not affiliated with the upstream
+Underlay project, Fedora, Red Hat, Omarchy, Basecamp, Arch Linux or
+Apple.
