@@ -5,9 +5,10 @@ guest: Fedora Hummingbird, with a Hyprland desktop set up as Omarchy sets
 one up. The host (the app, `underlayd`, libkrun, virglrenderer,
 KosmicKrisp) is unchanged. Everything here is under `guest/hummingbird/`.
 
-**Status: the image and the disk build, and the disk boots under
-`underlayd` to a login prompt with the agent answering the Mac. The
-desktop has not been started.** The
+**Status: the image and the disk build, and the disk boots in the app,
+in a window, to Hyprland with Omarchy's shell, drawn through the Mac's
+GPU. Full screen, the app's first run and parts of Omarchy have not
+been tried.** The
 section [What has and has not been checked](#what-has-and-has-not-been-checked)
 says exactly which parts have run.
 
