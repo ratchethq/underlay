@@ -107,6 +107,11 @@ struct Args {
     /// command to place itself.
     #[arg(long)]
     exec: Option<PathBuf>,
+    /// A socket to make, whose connections reach the guest's agent as
+    /// offers of a USB device: `underlay-usb` gives the guest one of the
+    /// Mac's through it.
+    #[arg(long)]
+    usb: Option<PathBuf>,
     /// Lets the guest have the Mac open a web address, or show a shared
     /// file in the Finder (`mac-open` there).
     #[arg(long)]
@@ -398,6 +403,16 @@ fn main() -> Result<()> {
             k(
                 "krun_add_vsock_port2",
                 krun::krun_add_vsock_port2(ctx, underlay_proto::exec::PORT, path.as_ptr(), true),
+            )?
+        };
+    }
+    if let Some(path) = &args.usb {
+        let _ = std::fs::remove_file(path);
+        let path = cstr(path)?;
+        unsafe {
+            k(
+                "krun_add_vsock_port2",
+                krun::krun_add_vsock_port2(ctx, underlay_proto::usb::PORT, path.as_ptr(), true),
             )?
         };
     }

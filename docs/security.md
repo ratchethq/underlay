@@ -57,6 +57,13 @@ as the guest's own firewall allows. Nothing of the Mac's is opened by
 it. `underlayd` has the `com.apple.security.virtualization` entitlement
 for this, which lets it start vmnet interfaces without being root.
 
+**USB devices.** A device is given to the guest only by someone running
+`underlay-usb` on the Mac, as root for a device macOS has drivers on. The
+guest cannot ask for one. Its drivers then talk to the device directly:
+a device given to a compromised guest is that guest's to reprogram.
+`underlay-usb` takes requests from the guest's kernel and bounds their
+sizes; it runs as root while it does.
+
 **Revealing files.** Revealing a file in the Finder executes nothing.
 Opening it could run whatever the guest wrote into a share, so the host
 does not open files.

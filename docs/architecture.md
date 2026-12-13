@@ -496,6 +496,41 @@ forwarded ports go on as they do without it, and NetworkManager prefers
 the first card's route out. The second card has no checksum or segmentation offloads:
 what goes to the Mac's network is whole frames.
 
+### USB devices
+
+`underlay-usb attach VENDOR:PRODUCT` gives the running machine one of the
+Mac's USB devices until it is stopped or the device is unplugged.
+`underlay-usb list` shows the devices.
+
+libkrun has no USB controller. The guest's kernel has one of its own, the
+virtual host controller `vhci_hcd`, whose ports take a device from a
+stream socket that speaks USB/IP. The agent listens on a vsock port, and
+`underlayd --usb PATH` makes a socket on the Mac whose connections arrive
+there. `underlay-usb` connects to it and offers a device: its speed and a
+number for it. The agent hands the connection to a free port of the
+controller, and from then on the guest's kernel sends each transfer over
+it as USB/IP and `underlay-usb` does it on the device with IOUSBHost.
+
+`underlay-usb` is a program of its own because of what it needs. macOS
+has a driver on nearly every device's interfaces, and only root may take
+a device from them (IOUSBHost's device capture). Run as root, it
+captures the device, and the guest's drivers have all of it. Run as
+anyone else, it can read the device's descriptors, so Linux lists the
+device, and can use an interface only if no driver of the Mac's has it.
+
+| Transfer | State |
+|---|---|
+| Control | Passed on. `SET_CONFIGURATION`, `SET_INTERFACE` and `CLEAR_FEATURE(ENDPOINT_HALT)` go through IOUSBHost's own calls, which keep the Mac's view of the device right. |
+| Bulk and interrupt | Passed on |
+| Isochronous | Refused: cameras and sound devices do not work |
+
+Taking a transfer back aborts everything on its endpoint, which is all
+IOUSBHost offers; the endpoint's other transfers are asked again.
+
+The guest's kernel needs `CONFIG_USBIP_VHCI_HCD`. `linux-underlay` has it
+as a module. Fedora has it in `kernel-modules-extra`, which a
+Hummingbird image does not install.
+
 ### Building the disk
 
 The app bundle contains an image builder: a kernel and an initramfs that

@@ -44,6 +44,8 @@ mod touch;
 mod unlock;
 #[cfg(target_os = "linux")]
 mod suspend;
+#[cfg(target_os = "linux")]
+mod usb;
 
 fn main() {
     // `underlay-agent clipboard` is one session's clipboard, started by the
@@ -77,6 +79,8 @@ fn main() {
         Some("scroll") => scroll::main(),
         // In place of the sleep systemd-suspend.service would do.
         Some("suspend") => suspend::main(),
+        // Only the Mac's USB devices, without the rest of the agent.
+        Some("usb") => usb::main(),
         _ => linux::main(),
     }
     #[cfg(not(target_os = "linux"))]

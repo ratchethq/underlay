@@ -19,5 +19,13 @@ let package = Package(
                 "-Xlinker", "__info_plist", "-Xlinker", Context.packageDirectory + "/Info.plist",
             ])]
         ),
+        // Gives the guest one of the Mac's USB devices. A program of its
+        // own because taking a device from macOS's drivers needs root,
+        // and nothing else of Underlay's does.
+        .executableTarget(
+            name: "underlay-usb",
+            path: "Sources/UnderlayUSB",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )
