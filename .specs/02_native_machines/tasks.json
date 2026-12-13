@@ -1,0 +1,199 @@
+{
+  "$schema": "https://agent-fox.dev/schemas/tasks.v3.json",
+  "spec_id": "02",
+  "spec_name": "native_machines",
+  "schema_version": 3,
+  "test_commands": {
+    "all_tests": "dist/test.sh",
+    "linter": "cargo clippy --workspace --all-targets -- -D warnings",
+    "spec_tests": "dist/test.sh host",
+    "evidence_tests": "dist/test.sh evidence {tests}"
+  },
+  "dependencies": [],
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Know the guests a bundle carries and make each machine's disk from its own guest",
+      "criteria": [
+        "REQ-1.1",
+        "REQ-1.2",
+        "REQ-1.3",
+        "REQ-1.4",
+        "REQ-1.5",
+        "REQ-1.6",
+        "REQ-1.8"
+      ],
+      "steps": [
+        "Add a Swift Testing target, UnderlayTests, to host/Package.swift that imports the Underlay executable target with @testable, and add dist/test.sh: with no argument it runs cargo test --workspace, cargo fmt --all --check and swift test --package-path host; with the argument host only the last; swift test is given the toolchain's Swift Testing plugin directory (the directory of xcrun --find swift, then ../lib/swift/host/plugins/testing) with -Xswiftc -plugin-path; with the argument evidence followed by test identifiers it runs each, a Swift Testing test as swift test --filter names it or an executable smoke script under host/Tests/Smoke/, and prints one JSON line per identifier, in the order given, {\"test\": <identifier>, \"status\": pass|fail|error|missing|skipped}: missing for a test or script that does not exist, error when the target does not build, skipped for a smoke script that exits 77",
+        "Write this task's behaviours as tests in host/Tests/UnderlayTests/GuestsTests.swift and BundleScriptTests.swift and confirm they fail",
+        "Add the two guests, Fedora Hummingbird (hummingbird) and Arch Linux ARM (arch), in a new file host/Sources/Underlay/Guests.swift, with what a bundle's Contents carries: Arch when the builder's three files are there; the packed image's guest from Resources/disk.img.guest, Fedora Hummingbird when that file is absent; Fedora Hummingbird listed first",
+        "Give Machine an optional guest, written to machine.json as \"guest\" and absent for machines made before; Machines.create takes the guest",
+        "Make Bundled.prepareDisk choose the source from the machine's guest: the packed image when its guest is the machine's, else the image builder for an Arch machine; a machine with a disk makes nothing whatever the bundle carries",
+        "When the machine's guest is not carried, throw before writing anything, with the text \"This Underlay does not carry <guest name>. Open <machine name> from an Underlay that does, or delete it.\" and a mark that the first-run window shows Quit without Try Again; have the first-run window read that mark",
+        "In dist/bundle.sh, accept -g hummingbird|arch with -i, check it before anything is removed or written (exit 2 and \"-g is hummingbird or arch, with -i\" on standard error otherwise), write the guest, hummingbird by default, to Resources/disk.img.guest, and keep accepting -i together with -k, -b and -p",
+        "Have the existing first run and New Machine… (still the name-only question) record the guest when only one is carried, so no machine made from here on lacks one"
+      ],
+      "touches": [
+        "host/Package.swift",
+        "dist/test.sh",
+        "host/Sources/Underlay/Guests.swift",
+        "host/Sources/Underlay/Machines.swift",
+        "host/Sources/Underlay/Bundled.swift",
+        "host/Sources/Underlay/Onboarding.swift",
+        "host/Sources/Underlay/Settings.swift",
+        "dist/bundle.sh",
+        "host/Tests/UnderlayTests/GuestsTests.swift",
+        "host/Tests/UnderlayTests/BundleScriptTests.swift"
+      ],
+      "done_when": [
+        "`dist/test.sh host` passes twice in a row without a clean build",
+        "`dist/test.sh evidence` prints one JSON line per identifier it is given, with status missing for an identifier that names no test"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Show each machine's guest by its name and mark",
+      "criteria": [
+        "REQ-6"
+      ],
+      "steps": [
+        "Write this task's behaviours as tests in host/Tests/UnderlayTests/BrandTests.swift and the icon table in BundleScriptTests.swift, and confirm they fail",
+        "Give each guest its name and mark in a new file host/Sources/Underlay/GuestBrand.swift: Arch Linux ARM Arch's logo from the bundle's Resources/logo.svg, Fedora Hummingbird and a machine with no guest the two-sheet mark Brand already draws, as a view and as a template NSImage",
+        "Show the mark on each row of Settings → Machines in place of the desktop and drive symbols, keeping the running machine's accent",
+        "Set the menu bar item's image from the running machine's guest",
+        "In Settings' encryption section, for a Fedora Hummingbird machine show \"Disk encryption is not available for Fedora Hummingbird.\" and no Encrypt… button; leave it as today otherwise",
+        "Add dist/icon/sheets.svg, the two-sheet mark as an SVG icon.swift can draw; in dist/bundle.sh draw AppIcon.icns from it for any bundle that carries Fedora Hummingbird and from archlinux-logo.svg for an Arch-only bundle, and copy logo.svg into the bundle only when it carries Arch Linux ARM"
+      ],
+      "touches": [
+        "host/Sources/Underlay/GuestBrand.swift",
+        "host/Sources/Underlay/Brand.swift",
+        "host/Sources/Underlay/Settings.swift",
+        "host/Sources/Underlay/Interface.swift",
+        "dist/icon/sheets.svg",
+        "dist/bundle.sh",
+        "host/Tests/UnderlayTests/BrandTests.swift",
+        "host/Tests/UnderlayTests/BundleScriptTests.swift"
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Set a new machine up completely in the New Machine sheet",
+      "criteria": [
+        "REQ-2",
+        "REQ-3.2"
+      ],
+      "steps": [
+        "Write this task's behaviours as tests in host/Tests/UnderlayTests/NewMachineTests.swift and the desktop table in FirstRunTests.swift, and confirm they fail",
+        "Keep a new machine's account (name, password, autologin, desktop) in the login Keychain as a generic password under the machine's id, in a new file host/Sources/Underlay/KeptAccount.swift, with the service name injectable so tests use their own and can make writes fail",
+        "Add the sheet and its model in a new file host/Sources/Underlay/NewMachine.swift: guest cards (mark, name, line, need), name prefilled and made free, account fields with FirstAccount.nameProblem's rules and the first run's messages, the guest's desktops (Arch: the four; Hummingbird: the fixed text \"Omarchy, on Hyprland\" and that plain Hyprland is chosen later with underlay-desktop), processors, memory and disk size with the Machine settings' ranges and defaults",
+        "Create writes the machine and keeps the account, and on a Keychain failure keeps the sheet open with \"The account could not be kept: <error>\" and writes nothing; then ask \"Open <name> now?\" as Settings asks today; Cancel and closing write nothing",
+        "Open the sheet from Settings → Machines' New Machine… and from the menu bar item's Open Another Machine submenu, replacing the name-only question",
+        "When a machine with a kept account and no disk opens, start the first-run window on its progress page alone, take the account from the Keychain with the machine's host name, send it when the agent's control connection opens, and then remove the kept account",
+        "Remove the kept account when a machine is deleted; leave it when making the disk fails",
+        "For a Fedora Hummingbird machine send Hyprland as the desktop, and title the progress page \"Unpacking Fedora Hummingbird\" or \"Installing Arch Linux ARM\" by the machine's guest",
+        "Add the remote-control act machine new GUEST NAME ACCOUNT PASSWORD [DESKTOP] to Remote.swift, which creates the machine as the sheet's Create does and opens it without asking"
+      ],
+      "touches": [
+        "host/Sources/Underlay/KeptAccount.swift",
+        "host/Sources/Underlay/NewMachine.swift",
+        "host/Sources/Underlay/Settings.swift",
+        "host/Sources/Underlay/Interface.swift",
+        "host/Sources/Underlay/Onboarding.swift",
+        "host/Sources/Underlay/Machines.swift",
+        "host/Sources/Underlay/main.swift",
+        "host/Sources/Underlay/Remote.swift",
+        "host/Tests/UnderlayTests/NewMachineTests.swift",
+        "host/Tests/UnderlayTests/FirstRunTests.swift"
+      ],
+      "depends_on": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Let the first run choose the guest when the bundle carries both",
+      "criteria": [
+        "REQ-3.1",
+        "REQ-3.3"
+      ],
+      "steps": [
+        "Write this task's behaviours as tests in host/Tests/UnderlayTests/FirstRunTests.swift and confirm they fail",
+        "Add a Linux page after Welcome to the first-run window, with the New Machine sheet's guest cards, shown when the bundle carries both guests and the machine has no recorded guest; Continue stays disabled until a guest is chosen",
+        "With one guest carried keep today's pages and give the machine that guest",
+        "Record the chosen guest on the machine when setup starts, before its disk is made, and let the Desktop page and the progress page follow it",
+        "Extend --ui-snapshots to the Linux page"
+      ],
+      "touches": [
+        "host/Sources/Underlay/Onboarding.swift",
+        "host/Sources/Underlay/Snapshots.swift",
+        "host/Sources/Underlay/main.swift",
+        "host/Tests/UnderlayTests/FirstRunTests.swift"
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Choose and open machines from the Machines window",
+      "criteria": [
+        "REQ-4.2",
+        "REQ-4.3",
+        "REQ-4.4",
+        "REQ-4.5",
+        "REQ-4.6",
+        "REQ-4.7",
+        "REQ-4.8"
+      ],
+      "steps": [
+        "Write this task's behaviours as tests in host/Tests/UnderlayTests/ChooserTests.swift and confirm they fail",
+        "Record lastOpened in machine.json each time the app starts a machine's VM; a machine.json without it loads as never opened",
+        "Add the Machines window and its model in a new file host/Sources/Underlay/Chooser.swift: a grid of tiles in the stated order and texts with a New Machine tile last that opens the sheet, arrow-key selection, double-click and Return to open, a context menu with Open, Rename…, Duplicate, Show in Finder and Delete… under the Machines settings' rules, and Command-Delete as Delete…",
+        "Opening a tile: bring Linux to the front for the running machine; for another ask as Settings asks today when a machine runs, and open it without asking when none runs",
+        "When a tile's machine folder is gone, alert \"<name> is no longer on this Mac.\" and list the machines again",
+        "Add Open the last machine at launch, off by default, to Settings → Machines; at launch, show the chooser instead of starting a VM when two or more machines exist and the setting is off, or when Option is held; while it was shown at launch, start no VM until a machine is opened, and quit when it is closed",
+        "Make the menu bar item's Manage Machines… open the chooser",
+        "Add the remote-control act machine open NAME, which opens the named machine as the chooser does, and extend --ui-snapshots to the chooser"
+      ],
+      "touches": [
+        "host/Sources/Underlay/Chooser.swift",
+        "host/Sources/Underlay/Machines.swift",
+        "host/Sources/Underlay/Settings.swift",
+        "host/Sources/Underlay/Interface.swift",
+        "host/Sources/Underlay/main.swift",
+        "host/Sources/Underlay/Remote.swift",
+        "host/Sources/Underlay/Snapshots.swift",
+        "host/Tests/UnderlayTests/ChooserTests.swift"
+      ],
+      "depends_on": [
+        2,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Offer the machines in the Dock menu, and New Machine… only where a guest is carried",
+      "criteria": [
+        "REQ-5",
+        "REQ-4.1",
+        "REQ-1.7"
+      ],
+      "steps": [
+        "Write this task's behaviours as tests in host/Tests/UnderlayTests/DockMenuTests.swift, the opening table in ChooserTests.swift and the no-guest case in GuestsTests.swift, and confirm they fail",
+        "Answer applicationDockMenu in a new file host/Sources/Underlay/DockMenu.swift: every machine in the chooser's order with its guest's mark, the running one checked and disabled, a separator, New Machine… and Machines…",
+        "Choosing a machine there opens it as the chooser's Open does, the missing-folder alert included; Machines… opens the chooser and New Machine… opens the sheet over it",
+        "Open the chooser from Manage Machines… and Machines… with the guest's screens put away first when Linux is in front, as the settings window is",
+        "When the bundle carries no guest, disable New Machine… in Settings → Machines, the chooser, the menu bar item's menu and the Dock menu, with the note \"This Underlay carries no Linux to install\""
+      ],
+      "touches": [
+        "host/Sources/Underlay/DockMenu.swift",
+        "host/Sources/Underlay/main.swift",
+        "host/Sources/Underlay/Interface.swift",
+        "host/Sources/Underlay/Chooser.swift",
+        "host/Sources/Underlay/Settings.swift",
+        "host/Sources/Underlay/NewMachine.swift",
+        "host/Tests/UnderlayTests/DockMenuTests.swift",
+        "host/Tests/UnderlayTests/ChooserTests.swift",
+        "host/Tests/UnderlayTests/GuestsTests.swift"
+      ]
+    }
+  ]
+}
