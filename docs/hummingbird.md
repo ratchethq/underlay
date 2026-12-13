@@ -341,6 +341,12 @@ base image of 2026-12-12 with kernel 7.3.8-200.fc44):
   stays up, with `dbus-monitor` from `dbus-tools`
 - The bar's icons are drawn, in JetBrainsMono Nerd Font, which
   fontconfig lists as built
+- Chromium starts with the account's flags from
+  `~/.config/chromium-flags.conf`, which is where Omarchy keeps its own
+  and which Fedora's launcher does not read: the image's part of
+  `/etc/chromium/chromium.conf` reads it. Omarchy's three extensions
+  load, and its list of features and the image's Vulkan list reach the
+  GPU process as one
 - Omarchy's three sudoers rules, as an account in `wheel` with no
   terminal: the two theme helpers and `timedatectl set-timezone` run
   without a password, and sudo still asks for one for anything else
@@ -361,9 +367,6 @@ Not checked:
   path that sets the desktop up by itself
 - The rest of Omarchy in use: its menus and panels, and what the
   programs listed above leave not working
-- Omarchy's flags for Chromium (`~/.config/chromium-flags.conf`: its
-  extensions, no first-run page) are not applied; Arch's Chromium reads
-  that file and Fedora's does not
 - Full screen, which wants the Accessibility permission for the system
   shortcuts
 - Why the account prompt of one first boot ended with an interrupt
