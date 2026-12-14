@@ -16,6 +16,7 @@ import IOUSBHost
 let kIOUSBPipeStalled = IOReturn(bitPattern: 0xe000_404f)
 let kIOUSBTransactionTimeout = IOReturn(bitPattern: 0xe000_4051)
 let kIOMessageServiceIsTerminated: UInt32 = 0xe000_0010
+let kUSBHostReturnPipeStalled = IOReturn(bitPattern: 0xe000_5000)
 
 struct Found {
     var service: io_service_t
