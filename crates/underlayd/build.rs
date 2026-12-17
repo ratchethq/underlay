@@ -9,19 +9,15 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/vendor/prefix"));
     let lib = prefix.join("lib");
-    if !lib.join("libkrun-efi.dylib").exists() {
-        panic!("{} has no libkrun-efi.dylib: run vendor/build.sh first", lib.display());
+    if !lib.join("libkrun.dylib").exists() {
+        panic!("{} has no libkrun.dylib: run vendor/build.sh first", lib.display());
     }
     let lib = lib.canonicalize().unwrap();
     println!("cargo:rerun-if-env-changed=UNDERLAY_VENDOR_PREFIX");
-    println!("cargo:rerun-if-changed={}", lib.join("libkrun-efi.dylib").display());
+    println!("cargo:rerun-if-changed={}", lib.join("libkrun.dylib").display());
     println!("cargo:rustc-link-search=native={}", lib.display());
-    println!("cargo:rustc-link-lib=dylib=krun-efi");
+    println!("cargo:rustc-link-lib=dylib=krun");
     println!("cargo:rustc-link-arg=-Wl,-rpath,{}", lib.display());
-    // The bridged network card's vmnet half (bridge.rs).
-    println!("cargo:rerun-if-changed=src/vmnet.c");
-    cc::Build::new().file("src/vmnet.c").flag("-fblocks").compile("underlay_vmnet");
-    println!("cargo:rustc-link-lib=framework=vmnet");
     println!(
         "cargo:rustc-env=UNDERLAY_VENDOR_PREFIX={}",
         lib.parent().unwrap().display()

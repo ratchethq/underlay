@@ -55,7 +55,7 @@ There are no releases of this fork yet. It is built from source.
 | Virtual machines in Linux | On an M3 or later, a machine can be given KVM (`/dev/kvm`) from its settings |
 | Memory | Memory that Linux frees goes back to the Mac |
 | USB | `underlay-usb attach VENDOR:PRODUCT` gives the running machine one of the Mac's USB devices |
-| Networking | A machine can have an address of its own on the Mac's network |
+| Networking | Forwarded ports on the Mac's `localhost`, or an address of its own on the Mac's network through an existing [socket_vmnet](https://github.com/lima-vm/socket_vmnet) bridge |
 
 What the guest gets from the Mac is the same as upstream's: a Wayland
 desktop at native resolution paced by the Mac's vsync, Vulkan 1.4 and
@@ -65,7 +65,7 @@ under `/mnt/mac`, one clipboard, and Touch ID for `sudo`.
 
 ### Known limitations
 
-- The camera is not available in Linux.
+- [USB sharing](docs/peripherals.md) requires an explicit Terminal command. USB audio and video transfers are unsupported.
 - Video decoding is not hardware accelerated.
 - Disk encryption from the app's settings is not ported to this guest.
 - Boot is slower than the Arch guest's: there is a boot loader timeout
@@ -175,18 +175,29 @@ Control-Option-Command:
 
 | Shortcut | Action |
 |---|---|
-| ⌃⌥⌘H | Switch to macOS. Open Underlay again to return to Linux. |
+| ⌃⌥⌘H | Switch between Linux and macOS |
+| ⌃⌥⌘W | Enter or exit full screen |
 | ⌃⌥⌘, | Open Underlay's settings |
 | ⌃⌥⌘S | Suspend Linux and switch to macOS |
 | ⌃⌥⌘R | Restart Linux |
 | ⌃⌥⌘Q | Shut Linux down and quit |
-| ⌃⌥⌘F | Show or hide the frame rate overlay |
+| ⌃⌥⌘D | Switch the display under the pointer between systems in full screen with multiple displays |
+| ⌃⌥⌘F | Show or hide frame statistics |
 
 In the desktop, Omarchy's bindings apply. Super is the Command key:
 Super+Space opens the launcher and Super+K shows the key bindings.
 
-From the Mac's terminal, once the command-line tool is installed from
-the settings window:
+Closing a window leaves Underlay in the menu bar. Choose **Open Linux**
+to return to a running machine. **Suspend** in Linux or Underlay pauses
+the Linux desktop and leaves macOS awake. Choose **Resume Linux** or
+press ⌃⌥⌘H to return. Linux system services can still run while suspended.
+**Power Off** returns to the library. **Power Off Linux and Quit** exits Underlay.
+
+During your first installation, you can add the `underlay` command to
+Terminal on the Mac. You can also install it later in **Settings → General
+→ Terminal**. Underlay creates a link at `/usr/local/bin/underlay` and
+leaves existing files alone. Once Linux is running, try these commands in
+Terminal.
 
 ```sh
 underlay                  # a login shell in Linux

@@ -1,3 +1,4 @@
+// Adapted from ratchethq/underlay 475bbc57 (Michael Kuehl), GPL-3.0-only.
 // USB/IP as the guest's kernel speaks it once a device is attached
 // (drivers/usb/usbip, usbip_common.h): each request and each answer is a
 // header of 48 bytes, big-endian, and then the transfer's bytes when there
@@ -55,7 +56,12 @@ enum Wire {
             let count = word(h, 32)
             // Not isochronous: the kernel writes -1, or 0 from before it did.
             let packets = count == 0xffff_ffff ? 0 : Int(count)
-            guard length <= 64 << 20, packets <= 1024 else { return nil }
+            guard word(h, 12) <= 1, word(h, 16) <= 15, length <= 4 << 20, packets <= 1024 else { return nil }
+            if word(h, 16) == 0 {
+                let setupLength = Int(h[46]) | Int(h[47]) << 8
+                guard setupLength == length, packets == 0,
+                      length == 0 || (h[40] & 0x80 != 0) == isIn else { return nil }
+            }
             var payload = Data()
             if !isIn, length > 0 {
                 guard let bytes = readExactly(fd, length) else { return nil }

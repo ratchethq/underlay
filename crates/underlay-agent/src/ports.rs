@@ -19,6 +19,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use underlay_proto::agent::{self, Msg};
 
+pub static ENABLED: AtomicBool = AtomicBool::new(false);
+
 const SCAN: Duration = Duration::from_secs(1);
 /// More than this many are not a developer's servers.
 const MOST: usize = 128;
@@ -65,6 +67,9 @@ impl Ports {
     }
 
     fn scan(&self) {
+        if !ENABLED.load(Ordering::Acquire) {
+            return;
+        }
         let Some(addr) = address() else { return };
         let (any, local) = listeners();
         let mut inner = self.0.lock().unwrap();
@@ -109,9 +114,19 @@ impl Ports {
     }
 }
 
-/// The guest's address on the way to the host's proxy, which is where the
-/// host reaches it. Not the way out: with a card on the Mac's network as
-/// well, that may be the other one.
+/// The unixgram backend re-registers on transmit. An idle guest with
+/// only listening sockets may otherwise never contact the new proxy.
+/// Target the private gateway's discard port, only on the gvproxy subnet.
+pub fn wake_proxy() {
+    if let Some(ip) = address()
+        && ip.octets()[..3] == [192, 168, 127]
+        && let Ok(socket) = UdpSocket::bind((ip, 0))
+    {
+        let _ = socket.send_to(&[0], (Ipv4Addr::new(192, 168, 127, 1), 9));
+    }
+}
+
+/// The guest's address on the way out, which is where the host reaches it.
 fn address() -> Option<Ipv4Addr> {
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
     // Nothing is sent: connecting a datagram socket only picks the route.

@@ -22,8 +22,5 @@ objc2-metal = { version = "0.3", default-features = false, features = ["std", "b
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
 underlay-proto = { path = "../underlay-proto" }
 
-[build-dependencies]
-cc = "1"
-
 [lints]
 workspace = true

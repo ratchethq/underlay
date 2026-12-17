@@ -1,3 +1,4 @@
+// Adapted from ratchethq/underlay 475bbc57 (Michael Kuehl), GPL-3.0-only.
 //! A USB device of the Mac's, given to the guest: the Mac's `underlay-usb`
 //! and the agent.
 //!
@@ -49,7 +50,8 @@ impl Offer {
             return None;
         }
         let word = |at: usize| u32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
-        Some(Offer { speed: word(4), devid: word(8) })
+        let speed = word(4);
+        matches!(speed, 1..=3 | 5..=6).then(|| Offer { speed, devid: word(8) })
     }
 
     /// Whether the device goes on the controller's SuperSpeed hub; any
@@ -65,10 +67,14 @@ mod tests {
 
     #[test]
     fn an_offer_survives_the_wire() {
-        let offer = Offer { speed: 3, devid: 0x0001_0002 };
+        let offer = Offer {
+            speed: 3,
+            devid: 0x0001_0002,
+        };
         assert_eq!(Offer::decode(&offer.encode()), Some(offer));
         assert_eq!(offer.encode(), *b"ULU1\0\0\0\x03\0\x01\0\x02");
         assert_eq!(Offer::decode(b"nope\0\0\0\x03\0\x01\0\x02"), None);
+        assert_eq!(Offer::decode(&Offer { speed: 4, ..offer }.encode()), None);
         assert!(!offer.super_speed());
         assert!(Offer { speed: 5, devid: 1 }.super_speed());
     }

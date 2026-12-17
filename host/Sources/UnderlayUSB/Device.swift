@@ -1,12 +1,11 @@
+// Adapted from ratchethq/underlay 475bbc57 (Michael Kuehl), GPL-3.0-only.
 // One of the Mac's USB devices, and the guest's transfers done on it with
 // IOUSBHost.
 //
 // macOS has a driver on nearly every device's interfaces, and gives an
 // interface to one opener. Taking the whole device from them is "device
-// capture", which IOUSBHost allows root (or a program Apple has granted
-// com.apple.vm.device-access). Without it the device's descriptors can be
-// read, and an interface no driver has can be used; every other transfer
-// fails.
+// capture", which IOUSBHost allows root. Require exclusive capture so the
+// guest cannot issue control requests while macOS still owns interfaces.
 import Foundation
 import IOKit
 import IOKit.usb
@@ -23,11 +22,26 @@ struct Found {
     var product: Int
     var name: String
     var location: UInt32
-    /// As IOKit numbers them: 1 low, 2 full, 3 high, 4 super, 5 super plus.
-    var speed: Int
+    var registryID: UInt64
+    let linuxSpeed: UInt32
 
-    /// And as Linux does, which has a wireless one at 4.
-    var linuxSpeed: UInt32 { speed >= 4 ? UInt32(speed) + 1 : UInt32(max(speed, 1)) }
+    // A replacement on the same port has a different registry entry.
+    var identifier: String {
+        String(format: "%04x:%04x@%08x-%016llx", vendor, product, location, registryID)
+    }
+
+    /// USBSpeed follows tIOUSBHostConnectionSpeed, the xHCI speed IDs.
+    /// Linux swaps full and low and reserves 4 for wireless.
+    static func linuxSpeed(for speed: Int) -> UInt32? {
+        switch speed {
+        case 1: return 2
+        case 2: return 1
+        case 3: return 3
+        case 4: return 5
+        case 5, 6: return 6
+        default: return nil
+        }
+    }
 
     static func all() -> [Found] {
         var iterator: io_iterator_t = 0
@@ -40,10 +54,16 @@ struct Found {
             }
             let name = IORegistryEntryCreateCFProperty(service, "USB Product Name" as CFString, nil, 0)?.takeRetainedValue() as? String
             // Hubs stay the Mac's: the devices behind one are given singly.
-            if number("bDeviceClass") == 9 { IOObjectRelease(service); continue }
+            var registryID: UInt64 = 0
+            guard IORegistryEntryGetRegistryEntryID(service, &registryID) == KERN_SUCCESS, registryID != 0,
+                  number("bDeviceClass") != 9, number("Built-In") == 0, number("locationID") != 0,
+                  let speed = linuxSpeed(for: number("USBSpeed")) else {
+                IOObjectRelease(service)
+                continue
+            }
             found.append(Found(service: service, vendor: number("idVendor"), product: number("idProduct"),
-                               name: name ?? "USB device", location: UInt32(truncatingIfNeeded: number("locationID")),
-                               speed: number("USBSpeed")))
+                               name: name?.components(separatedBy: .controlCharacters).joined() ?? "USB device", location: UInt32(truncatingIfNeeded: number("locationID")),
+                               registryID: registryID, linuxSpeed: speed))
         }
         return found.sorted { $0.location < $1.location }
     }
@@ -52,7 +72,6 @@ struct Found {
 final class Device {
     private let found: Found
     private let device: IOUSBHostDevice
-    let captured: Bool
     /// Everything of the device happens on this queue: the guest's requests
     /// in their order, and IOUSBHost's completions.
     let queue: DispatchQueue
@@ -65,13 +84,7 @@ final class Device {
         let interest: IOUSBHostInterestHandler = { _, type, _ in
             if type == kIOMessageServiceIsTerminated { gone() }
         }
-        if let device = try? IOUSBHostDevice(__ioService: found.service, options: [.deviceCapture], queue: queue, interestHandler: interest) {
-            self.device = device
-            captured = true
-        } else {
-            device = try IOUSBHostDevice(__ioService: found.service, options: [], queue: queue, interestHandler: interest)
-            captured = false
-        }
+        device = try IOUSBHostDevice(__ioService: found.service, options: [.deviceCapture], queue: queue, interestHandler: interest)
     }
 
     /// Gives the device back to macOS.
@@ -116,7 +129,11 @@ final class Device {
         withUnsafeMutableBytes(of: &asked) { $0.copyBytes(from: setup) }
         do {
             try device.__enqueue(asked, data: data, completionTimeout: IOUSBHostDefaultControlCompletionTimeout) { status, count in
-                done(status, isIn ? Data(bytes: data?.bytes ?? UnsafeRawPointer(bitPattern: 1)!, count: min(count, data?.length ?? 0)) : Data())
+                if isIn, let data {
+                    done(status, Data(bytes: data.bytes, count: min(count, data.length)))
+                } else {
+                    done(status, Data())
+                }
             }
         } catch {
             done((error as NSError).code == 0 ? kIOReturnError : IOReturn(truncatingIfNeeded: (error as NSError).code), Data())
@@ -129,16 +146,11 @@ final class Device {
 
     private func configure(_ value: Int) -> IOReturn {
         dropInterfaces()
-        if captured {
-            do {
-                // Their drivers are the guest's: none of the Mac's is to match.
-                try device.__configure(withValue: value, matchInterfaces: false)
-            } catch {
-                return IOReturn(truncatingIfNeeded: (error as NSError).code)
-            }
+        do {
+            try device.__configure(withValue: value, matchInterfaces: false)
+        } catch {
+            return IOReturn(truncatingIfNeeded: (error as NSError).code)
         }
-        // Without the device it stays as macOS configured it, which is
-        // nearly always what the guest asks for: its only configuration.
         openInterfaces(expected: value == 0 ? 0 : interfaceCount())
         return kIOReturnSuccess
     }

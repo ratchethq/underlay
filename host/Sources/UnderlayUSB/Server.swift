@@ -1,3 +1,4 @@
+// Adapted from ratchethq/underlay 475bbc57 (Michael Kuehl), GPL-3.0-only.
 // The guest's kernel on one side and the device on the other: requests are
 // read from the socket, done on the device, and answered in the order the
 // device finishes them.
@@ -16,6 +17,7 @@ final class Server {
         var address: UInt8
         /// Asks the device again, after an abort meant for another one.
         var again: () -> Void
+        var length: Int
         var attempts = 1
     }
     private var pending: [UInt32: Pending] = [:]
@@ -32,7 +34,7 @@ final class Server {
     /// which the requests are done on.
     func run() {
         while let request = Wire.read(from: socket) {
-            queue.async { self.handle(request) }
+            queue.sync { self.handle(request) }
         }
     }
 
@@ -59,13 +61,19 @@ final class Server {
                 return
             }
             let sequence = submit.sequence
+            // Bound queued buffers even if a guest floods a stalled endpoint.
+            guard pending[sequence] == nil, pending.count < 256,
+                  pending.values.reduce(submit.length, { $0 + $1.length }) <= 32 << 20 else {
+                shutdown(socket, SHUT_RDWR)
+                return
+            }
             if submit.endpoint == 0 {
                 let ask = { [unowned self] in
                     self.device.control(setup: submit.setup, payload: submit.payload) { status, received in
                         self.finished(sequence, status: status, received: received, sent: submit.isIn ? 0 : submit.payload.count)
                     }
                 }
-                pending[sequence] = Pending(address: 0, again: ask)
+                pending[sequence] = Pending(address: 0, again: ask, length: submit.length)
                 ask()
             } else {
                 let address = submit.endpoint | (submit.isIn ? 0x80 : 0)
@@ -74,7 +82,7 @@ final class Server {
                         self.finished(sequence, status: status, received: received, sent: submit.isIn ? 0 : count)
                     }
                 }
-                pending[sequence] = Pending(address: address, again: ask)
+                pending[sequence] = Pending(address: address, again: ask, length: submit.length)
                 ask()
             }
         }

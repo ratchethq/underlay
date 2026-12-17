@@ -23,9 +23,10 @@ let package = Package(
         // own because taking a device from macOS's drivers needs root,
         // and nothing else of Underlay's does.
         .executableTarget(
-            name: "underlay-usb",
-            path: "Sources/UnderlayUSB",
+            name: "underlay-usb", path: "Sources/UnderlayUSB",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        .testTarget(name: "USBTests", dependencies: ["underlay-usb"]),
+        .testTarget(name: "UnderlayTests", dependencies: ["Underlay"]),
     ]
 )

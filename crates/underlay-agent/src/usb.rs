@@ -1,3 +1,4 @@
+// Adapted from ratchethq/underlay 475bbc57 (Michael Kuehl), GPL-3.0-only.
 //! The Mac's USB devices, plugged into the guest (see
 //! `underlay_proto::usb`): each connection the host makes offers one, and
 //! is given to a free port of the kernel's virtual host controller,
@@ -25,20 +26,20 @@ pub fn start() {
     }
 }
 
-/// `underlay-agent usb`: only this, for trying it by hand.
-pub fn main() -> ! {
-    if let Err(e) = serve() {
-        eprintln!("underlay-agent: usb: {e:#}");
-    }
-    std::process::exit(1);
-}
-
 fn serve() -> Result<()> {
     let listener = listen()?;
     loop {
-        // SAFETY: accept4 on the listening descriptor; no address asked.
+        // SAFETY: the kernel fills the vsock peer address and length.
+        let mut addr: libc::sockaddr_vm = unsafe { std::mem::zeroed() };
+        let mut len = size_of::<libc::sockaddr_vm>() as libc::socklen_t;
+        // SAFETY: addr and len describe one sockaddr_vm.
         let fd = unsafe {
-            libc::accept4(listener.as_raw_fd(), std::ptr::null_mut(), std::ptr::null_mut(), libc::SOCK_CLOEXEC)
+            libc::accept4(
+                listener.as_raw_fd(),
+                (&raw mut addr).cast(),
+                &mut len,
+                libc::SOCK_CLOEXEC,
+            )
         };
         if fd < 0 {
             std::thread::sleep(std::time::Duration::from_millis(200));
@@ -46,6 +47,9 @@ fn serve() -> Result<()> {
         }
         // SAFETY: fd is the accepted descriptor, owned here alone.
         let mut conn = File::from(unsafe { OwnedFd::from_raw_fd(fd) });
+        if addr.svm_cid != libc::VMADDR_CID_HOST {
+            continue;
+        }
         match offered(&mut conn).and_then(|offer| attach(&mut conn, offer)) {
             Ok(port) => eprintln!("usb: a device of the Mac's on port {port}"),
             Err(e) => {
@@ -59,7 +63,29 @@ fn serve() -> Result<()> {
 
 fn offered(conn: &mut File) -> Result<Offer> {
     let mut bytes = [0u8; Offer::LEN];
-    conn.read_exact(&mut bytes).context("reading the offer")?;
+    // A disconnected or silent helper must not block subsequent attaches.
+    // Avoid SO_RCVTIMEO here because the kernel inherits the same socket.
+    let mut poll = libc::pollfd {
+        fd: conn.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut rest = bytes.as_mut_slice();
+    while !rest.is_empty() {
+        let ms = deadline
+            .saturating_duration_since(std::time::Instant::now())
+            .as_millis() as i32;
+        // SAFETY: poll points to a single live descriptor.
+        if ms == 0 || unsafe { libc::poll(&raw mut poll, 1, ms) } <= 0 {
+            bail!("timed out waiting for the USB offer");
+        }
+        let count = conn.read(rest).context("reading the offer")?;
+        if count == 0 {
+            bail!("incomplete USB offer");
+        }
+        rest = &mut rest[count..];
+    }
     Offer::decode(&bytes).context("not an offer of a device")
 }
 
