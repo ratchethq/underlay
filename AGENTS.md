@@ -13,10 +13,16 @@ to diverge. It adds a second guest (Fedora Hummingbird,
 
 ## Branches
 
-- `main` is what we build and run. Do not commit to it directly.
-- Work on `feature/<descriptive-name>`, branched from `main`.
+- `main` follows `upstream/main` and nothing else. It carries none of
+  our work. Never commit to it: move it on with
+  `git merge --ff-only upstream/main`, then push it to `origin`.
+- `develop` is what we build and run: upstream plus everything of ours.
+  Do not commit to it directly.
+- Work on `feature/<descriptive-name>`, branched from `develop`.
 - When the work is done and checked, push the branch to `origin`, merge
-  it into `main`, and switch back to `main`.
+  it into `develop`, and switch back to `develop`.
+- A change meant for upstream is branched from `main`, not `develop`, so
+  that its pull request carries only that change.
 - Push only when asked.
 
 ## Commits
@@ -28,15 +34,16 @@ to diverge. It adds a second guest (Fedora Hummingbird,
 
 ## Taking changes from upstream
 
-Merge, do not rebase: `main` is published.
+Merge, do not rebase: `develop` is published.
 
 ```sh
 git fetch upstream
-git switch -c feature/upstream-YYYY-MM-DD main
-git merge upstream/main
+git switch main && git merge --ff-only upstream/main
+git switch -c feature/upstream-YYYY-MM-DD develop
+git merge main
 ```
 
-Then, before merging the branch into `main`:
+Then, before merging the branch into `develop`:
 
 1. Resolve conflicts in favour of keeping both behaviours. Where that is
    not possible, stop and ask.
@@ -59,6 +66,9 @@ Take upstream often; small merges conflict in small ways.
   edits spread through upstream's files.
 - A fix to upstream's own code is worth offering upstream. Once it is
   accepted there, it leaves our diff.
+- When upstream has taken something of ours, take its version back
+  whole, even where it was renamed or reworked. Keeping ours beside it
+  is divergence for nothing, and the next merge pays for it twice.
 - Keep the Arch guest working. The Hummingbird guest adapts on its own
   side (`guest/hummingbird/`) and does not change the Arch guest's files.
 
